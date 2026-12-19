@@ -295,6 +295,60 @@
   .srch-tbl td .dot { width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
   .srch-tbl td.nf { color: #c0392b; font-style: italic; }
   #tip { position: absolute; pointer-events: none; background: rgba(29,35,48,.9); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px; display: none; }
+  /* nút mở bảng lọc + thanh đóng: chỉ dùng trên mobile */
+  #sideToggle, .sheetBar { display: none; }
+
+  /* ================= MOBILE (màn hình hẹp) ================= */
+  @media (max-width: 760px) {
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    #app { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto 1fr; height: 100dvh; }
+    /* thanh trên: hàng 1 = logo + giàn + Support/Piping, hàng 2 = ô trạng thái vuốt ngang */
+    header { grid-column: 1; min-width: 0; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; }
+    .brand { gap: 6px; flex: 1; min-width: 0; }
+    .brand img { height: 24px; }
+    .seg.plat { padding: 2px; box-shadow: none; }
+    .plat button { padding: 5px 9px; font-size: 12px; gap: 4px; }
+    .plat svg { display: none; }
+    #mdate, #appRev { display: none !important; }
+    .seg.view button { padding: 4px 8px; font-size: 11.5px; }
+    .seg.view svg { display: none; }
+    .kpis { flex: 1 0 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .kpis::-webkit-scrollbar { display: none; }
+    .kpi { flex: none; min-width: 92px; padding: 4px 8px 4px 10px; }
+    .kpi b { font-size: 14px; }
+    /* bảng lọc: ngăn kéo trượt từ dưới lên */
+    aside { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 78dvh; padding: 0 12px 16px;
+            border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25);
+            transform: translateY(105%); transition: transform .25s ease; }
+    #app.side-open aside { transform: none; }
+    .sheetBar { display: flex; position: sticky; top: 0; z-index: 2; align-items: center; justify-content: space-between;
+                margin: 0 -12px 2px; padding: 8px 12px 6px; background: var(--panel); border-bottom: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+    .sheetBar::before { content: ""; position: absolute; left: 50%; top: 3px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #d5d9e0; }
+    .sheetBar button { border: 0; background: #eef0f3; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    #sideToggle { display: flex; position: absolute; left: 10px; bottom: 10px; z-index: 7; align-items: center; gap: 6px; padding: 9px 14px;
+                  border: 0; border-radius: 999px; background: #1d2330; color: #fff; font: 600 13px "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+    #sideDrag { display: none; }
+    /* nút bấm to hơn cho ngón tay */
+    .seg button, .chip, .srch-btns button { padding-top: 7px; padding-bottom: 7px; }
+    #list { max-height: 40dvh; }
+    #list li, .list li { padding: 9px 8px; }
+    input[type=search], #srchBox { font-size: 16px; }   /* tránh iPhone tự phóng to khi gõ */
+    /* 3D: ViewCube + nút công cụ nhỏ lại */
+    #viewcube { width: 70px; height: 70px; right: 4px; top: 4px; }
+    #vcTools { right: 8px; top: 80px; }
+    #vcTools button { width: 34px; height: 34px; }
+    /* bảng thông tin support: rộng hết màn hình, nằm dưới */
+    #info { left: 8px !important; right: 8px !important; top: auto !important; bottom: 58px; width: auto; max-height: 45dvh; overflow: auto; }
+    #info .idrag { display: none; }
+    #prog { right: 8px; bottom: 10px; width: auto; max-width: calc(100% - 140px); }
+    #prog:not(.min) { left: 8px; max-width: none; bottom: 58px; z-index: 6; }
+    #prog.min { min-width: 0; }
+    #clipChip { left: 8px; right: 8px; bottom: 58px; transform: none; flex-wrap: wrap; justify-content: center; white-space: normal; border-radius: 14px; padding: 6px; }
+    #clipChip #clipLabel { max-width: 100%; }
+    #clipHint { bottom: 58px; max-width: calc(100% - 16px); white-space: normal; text-align: center; }
+    #measBar { left: 8px; right: 8px; transform: none; flex-wrap: wrap; white-space: normal; top: 84px; }
+    #measBar .mt, #measBar .ms { display: none; }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -318,6 +372,7 @@
     <div class="kpis" id="kpis"></div>
   </header>
   <aside>
+    <div class="sheetBar" id="sheetBar"><span>Filters</span><button id="sheetClose">Done</button></div>
     <section class="pms">
       <div class="pmshead"><h2>PMS</h2><span class="shared" title="One PMS file shared by Khanh My and Dam Doi: upload once and both platforms update">KM + DD</span>
         <span class="pmssrc" title="PMS data in use"><i class="okdot"></i><span id="pmsSrc"></span></span>
@@ -382,6 +437,7 @@
   </aside>
   <main id="view">
     <div id="sideDrag" title="Drag to resize the left panel (double-click: reset)"></div>
+    <button id="sideToggle" title="Filters, search, PMS upload"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M4 8h8M6 12h4"/></svg>Filters</button>
     <div id="loading">Loading 3D model…</div>
     <div id="info"><div class="idrag" id="infoDrag" title="Drag to move the panel (double-click: reset position)"><i></i></div><span class="close" id="infoClose">✕</span><h3 id="infoTitle"></h3><table id="infoTable"></table><div class="sups" id="infoSups" hidden></div><div class="ihint" id="infoHint">Other supports are hidden — press Esc, click ✕ or empty space to show all.</div></div>
     <div id="viewcube" title="Click a face / edge / corner to change the view&#10;—&#10;Mouse wheel: zoom at cursor · Middle button: pan · Shift + middle button: orbit&#10;Left drag: orbit · Right drag: pan · Double-click: focus&#10;Home / double-click middle button: zoom all · F: zoom to selection&#10;1-5: Iso / Top / Front / Right / Left · B: Section box · G: Grid · D: Dark background · I: Info panel · Esc: clear selection"></div>
@@ -1437,7 +1493,8 @@ function pick(e) {
 let down = null;
 renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY, e.button]);
 renderer.domElement.addEventListener("pointerup", e => {
-  if (!down || down[2] !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  // chạm bằng ngón tay rung nhẹ hơn chuột -> cho lệch tới 12 px vẫn tính là bấm chọn
+  if (!down || down[2] !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (e.pointerType === "touch" ? 12 : 4)) return;
   if (meas.on) { measClick(e); return; }
   const h = pick(e);
   // Ctrl + bấm support: thêm / bớt cây đó trong nhóm chọn (cả nhóm tô xanh chọn)
@@ -1945,6 +2002,20 @@ renderer.domElement.addEventListener("dblclick", e => { if (meas.on) return; con
 // (zoom mặc định chậm dần rồi đứng khi tới gần tâm xoay). Tâm xoay cũng kéo dần về điểm đang zoom,
 // nên zoom vào 1 support rồi xoay là xoay quanh chính support đó.
 controls.enableZoom = false;
+// cảm ứng (điện thoại / máy tính bảng): 2 ngón chụm để zoom bằng OrbitControls; con lăn chuột vẫn dùng zoom riêng bên dưới
+addEventListener("pointerdown", e => { if (e.pointerType === "touch") controls.enableZoom = true; }, true);
+addEventListener("wheel", () => { controls.enableZoom = false; }, { capture: true, passive: true });
+// mobile: nút "Filters" mở / đóng ngăn kéo bảng lọc; chọn 1 dòng trong danh sách thì tự đóng để xem 3D
+{
+  const app = document.getElementById("app"), isMobile = () => matchMedia("(max-width: 760px)").matches;
+  const setSide = on => app.classList.toggle("side-open", on);
+  document.getElementById("sideToggle").onclick = () => setSide(!app.classList.contains("side-open"));
+  document.getElementById("sheetClose").onclick = () => setSide(false);
+  document.querySelector("aside").addEventListener("click", e => {
+    if (isMobile() && e.target.closest("#list li, .list li, .srch-tbl tbody tr")) setTimeout(() => setSide(false), 150);
+  }, true);
+  renderer.domElement.addEventListener("pointerdown", () => { if (isMobile()) setSide(false); });
+}
 {
   let anchor = null, ax = 0, ay = 0, at = 0;
   const dir = new THREE.Vector3();
