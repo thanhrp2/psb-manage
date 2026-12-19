@@ -794,6 +794,13 @@ function showModelDate() {
 async function modelB64() {
   let loaded = false;
   try { await loadScript(`model_${PLAT}.js`); loaded = true; } catch {}
+  // bản web: model được tách thành nhiều phần (model_KM.js + model_KM_2.js, _3…) để mỗi tệp dưới giới hạn tải lên GitHub
+  const parts = window.MODEL_PARTS?.[PLAT] || 1;
+  for (let i = 2; i <= parts; i++) {
+    loadingEl.textContent = `Loading 3D model – ${PLAT_NAME}… (${i}/${parts})`;
+    try { await loadScript(`model_${PLAT}_${i}.js`); }
+    catch { throw new Error(`Cannot open the ${PLAT_NAME} model: part model_${PLAT}_${i}.js is missing.`); }
+  }
   try { showModelDate(); } catch {}  // lỗi hiển thị ngày không được làm hỏng việc mở model
   if (window.MODELS?.[PLAT]) return window.MODELS[PLAT];
   if (PLAT === "KM") {
