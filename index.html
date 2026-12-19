@@ -155,17 +155,6 @@
   .okdot { width: 7px; height: 7px; border-radius: 50%; background: var(--c-done); flex: none; }
   #pmsReset { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 15px; line-height: 1; padding: 0 2px; }
   #pmsReset:hover { color: var(--accent); }
-  /* lịch sử PMS dùng chung */
-  #pmsHist { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); z-index: 50; width: min(680px, 94vw); max-height: 70vh; overflow: auto;
-    background: #fff; color: #1b1f24; border: 1px solid #d0d5dd; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 10px 12px; font-size: 12px; }
-  #pmsHist .ph-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-  #pmsHist .ph-x { border: 0; background: none; cursor: pointer; font-size: 14px; }
-  #pmsHist table { width: 100%; border-collapse: collapse; }
-  #pmsHist th, #pmsHist td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
-  #pmsHist td:nth-child(2) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-  #pmsHist tr.cur td { background: #eef6ff; }
-  #pmsHist button { border: 1px solid #c8ced8; background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 11.5px; }
-  #pmsHist button:hover { border-color: #2f7bff; color: #2f7bff; }
   .pmsbtns { display: flex; gap: 6px; }
   .pbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer; color: var(--text); white-space: nowrap; }
   .pbtn:hover { border-color: var(--accent); color: var(--accent); background: #f5f9ff; }
@@ -599,7 +588,7 @@ async function initDir() {
   };
   let dir = null;
   try { dir = await idbGet(IDB_DIR); } catch {}
-  if (!dir) { setHint(""); return; }
+  if (!dir) return;   // không xoá dòng "Updated …" của PMS dùng chung
   if ((await dir.queryPermission({ mode: "read" })) === "granted") return startDir(dir);
   // trình duyệt cần 1 cú bấm để cho phép đọc lại thư mục sau khi mở trang
   setHint(`Folder "${dir.name}".`, { text: "Click to load latest PMS", onclick: async () => {
@@ -670,7 +659,7 @@ async function cloudLoad(quiet) {
     cloudLast = { ...m, rows: undefined };
     localStorage.removeItem(LS_PMS);   // bản dùng chung là chuẩn, bỏ bản riêng của máy này
     usePms(m.rows, cloudLabel(m), false);
-    setHint(`Shared PMS · ${fmtWhen(m.created_at)}${m.uploader ? " · " + m.uploader : ""}`, { text: "History", onclick: cloudHistory });
+    setHint(`Updated ${fmtWhen(m.created_at)}`);   // ngày giờ bản PMS dùng chung được tải lên
   } catch (e) {
     setHint("Cannot reach shared PMS (showing built-in / local data): " + e.message);
   }
@@ -681,37 +670,8 @@ async function cloudSave(rows, fileName, matched, restoredFrom) {
   const [m] = await cloudFetch("?select=id,created_at,uploader,file_name,row_count", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
   cloudLast = m;
   usePms(rows, cloudLabel(m), false);
-  setHint(`Shared PMS · ${fmtWhen(m.created_at)}${m.uploader ? " · " + m.uploader : ""}`, { text: "History", onclick: cloudHistory });
+  setHint(`Updated ${fmtWhen(m.created_at)}`);
   return true;
-}
-// lịch sử 15 lần tải gần nhất, bấm Restore để đưa một bản cũ thành bản mới nhất
-async function cloudHistory() {
-  let list;
-  try { list = await cloudFetch("?select=id,created_at,uploader,file_name,row_count,restored_from&order=id.desc&limit=15"); }
-  catch (e) { alert("Cannot load history: " + e.message); return; }
-  document.getElementById("pmsHist")?.remove();
-  const box = document.createElement("div"); box.id = "pmsHist";
-  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  box.innerHTML = `<div class="ph-head"><b>Shared PMS history</b><button class="ph-x" title="Close">✕</button></div>` +
-    `<table><thead><tr><th>Uploaded</th><th>File</th><th>Rows</th><th></th></tr></thead><tbody>` +
-    list.map((m, i) => `<tr${i === 0 ? ' class="cur"' : ""}><td>${fmtWhen(m.created_at)}</td>` +
-      `<td title="${esc(m.file_name)}">${esc(m.file_name)}${m.restored_from ? ` <i>(restored #${m.restored_from})</i>` : ""}</td><td>${m.row_count}</td>` +
-      `<td>${i === 0 ? "<i>in use</i>" : `<button data-id="${m.id}">Restore</button>`}</td></tr>`).join("") + `</tbody></table>`;
-  document.body.append(box);
-  box.querySelector(".ph-x").onclick = () => box.remove();
-  box.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => {
-    const id = +b.dataset.id, m = list.find(x => x.id === id);
-    if (box.dataset.busy || !confirm(`Make the upload of ${fmtWhen(m.created_at)} (${m.file_name}) the current PMS for everyone?`)) return;
-    box.dataset.busy = "1"; box.querySelectorAll("button[data-id]").forEach(x => x.disabled = true);   // chống bấm 2 lần
-    try {
-      const [old] = await cloudFetch(`?select=rows,file_name,matched&id=eq.${id}`);
-      await cloudSave(old.rows, old.file_name, old.matched, id);
-      box.remove();
-    } catch (e) {
-      alert("Restore failed: " + e.message);
-      delete box.dataset.busy; box.querySelectorAll("button[data-id]").forEach(x => x.disabled = false);
-    }
-  });
 }
 function zoneOfTag(tag) {
   const m = tag.match(/^(?:PS|SP)-[A-Z]{2}([A-Z]+)-/);  // PS-KMCD-1044 -> CD, SP-DDMD-1011 -> MD
