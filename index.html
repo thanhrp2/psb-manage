@@ -155,6 +155,17 @@
   .okdot { width: 7px; height: 7px; border-radius: 50%; background: var(--c-done); flex: none; }
   #pmsReset { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 15px; line-height: 1; padding: 0 2px; }
   #pmsReset:hover { color: var(--accent); }
+  /* lịch sử PMS dùng chung */
+  #pmsHist { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); z-index: 50; width: min(680px, 94vw); max-height: 70vh; overflow: auto;
+    background: #fff; color: #1b1f24; border: 1px solid #d0d5dd; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 10px 12px; font-size: 12px; }
+  #pmsHist .ph-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  #pmsHist .ph-x { border: 0; background: none; cursor: pointer; font-size: 14px; }
+  #pmsHist table { width: 100%; border-collapse: collapse; }
+  #pmsHist th, #pmsHist td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
+  #pmsHist td:nth-child(3) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  #pmsHist tr.cur td { background: #eef6ff; }
+  #pmsHist button { border: 1px solid #c8ced8; background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 11.5px; }
+  #pmsHist button:hover { border-color: #2f7bff; color: #2f7bff; }
   .pmsbtns { display: flex; gap: 6px; }
   .pbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer; color: var(--text); white-space: nowrap; }
   .pbtn:hover { border-color: var(--accent); color: var(--accent); background: #f5f9ff; }
@@ -635,6 +646,74 @@ function usePms(rows, source, save) {
   document.getElementById("pmsSrc").textContent = pmsSource;
   buildZones(); apply();
 }
+// ---------- PMS dùng chung qua Supabase: ai tải Excel lên thì mọi người mở trang đều thấy bản mới nhất ----------
+// chỉ dùng khóa publishable (công khai); quyền trên bảng: đọc + thêm, không sửa / xoá (giữ lịch sử để khôi phục)
+const CLOUD = { url: "https://blimjcnacldcxrzzieve.supabase.co", key: "sb_publishable_CjwvY_pVObiGax8CJrA_Aw_cIMiR7LJ", table: "pms_uploads" };
+const cloudOn = () => !!(CLOUD.url && CLOUD.key);
+let cloudLast = null;   // bản mới nhất đang dùng {id, created_at, uploader, file_name, row_count}
+async function cloudFetch(query, opt = {}) {
+  const r = await fetch(`${CLOUD.url}/rest/v1/${CLOUD.table}${query}`, {
+    ...opt, headers: { apikey: CLOUD.key, "Content-Type": "application/json", ...(opt.headers || {}) } });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  return r.status === 204 ? null : r.json();
+}
+const fmtWhen = iso => { const d = new Date(iso), p = n => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const cloudLabel = m => `Shared: ${m.file_name || "PMS"} — uploaded ${fmtWhen(m.created_at)}${m.uploader ? " by " + m.uploader : ""} (${m.row_count} rows)`;
+// nạp bản mới nhất (gọi khi mở trang và khi quay lại tab); không có / lỗi thì giữ dữ liệu đang có
+async function cloudLoad(quiet) {
+  if (!cloudOn()) return;
+  try {
+    const head = await cloudFetch("?select=id&order=id.desc&limit=1");
+    if (!head.length) { if (!quiet) setHint("Shared PMS: nothing uploaded yet — upload an Excel file to share it with everyone."); return; }
+    if (cloudLast && head[0].id === cloudLast.id) return;
+    const [m] = await cloudFetch(`?select=id,created_at,uploader,file_name,row_count,rows&id=eq.${head[0].id}`);
+    cloudLast = { ...m, rows: undefined };
+    localStorage.removeItem(LS_PMS);   // bản dùng chung là chuẩn, bỏ bản riêng của máy này
+    usePms(m.rows, cloudLabel(m), false);
+    setHint(`Shared PMS · ${fmtWhen(m.created_at)}${m.uploader ? " · " + m.uploader : ""}`, { text: "History", onclick: cloudHistory });
+  } catch (e) {
+    setHint("Cannot reach shared PMS (showing built-in / local data): " + e.message);
+  }
+}
+async function cloudSave(rows, fileName, matched, restoredFrom) {
+  let who = localStorage.getItem("kmdd_uploader") || "";
+  if (!restoredFrom) {
+    who = prompt("Your name (shown to everyone as the uploader):", who);
+    if (who === null) return false;              // bấm Cancel: không chia sẻ
+    who = who.trim().slice(0, 60); localStorage.setItem("kmdd_uploader", who);
+  }
+  const body = { uploader: who, file_name: String(fileName).slice(0, 200), row_count: rows.length, matched, rows, restored_from: restoredFrom || null };
+  const [m] = await cloudFetch("?select=id,created_at,uploader,file_name,row_count", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
+  cloudLast = m;
+  usePms(rows, cloudLabel(m), false);
+  setHint(`Shared PMS · ${fmtWhen(m.created_at)}${m.uploader ? " · " + m.uploader : ""}`, { text: "History", onclick: cloudHistory });
+  return true;
+}
+// lịch sử 15 lần tải gần nhất, bấm Restore để đưa một bản cũ thành bản mới nhất
+async function cloudHistory() {
+  let list;
+  try { list = await cloudFetch("?select=id,created_at,uploader,file_name,row_count,restored_from&order=id.desc&limit=15"); }
+  catch (e) { alert("Cannot load history: " + e.message); return; }
+  document.getElementById("pmsHist")?.remove();
+  const box = document.createElement("div"); box.id = "pmsHist";
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  box.innerHTML = `<div class="ph-head"><b>Shared PMS history</b><button class="ph-x" title="Close">✕</button></div>` +
+    `<table><thead><tr><th>Uploaded</th><th>By</th><th>File</th><th>Rows</th><th></th></tr></thead><tbody>` +
+    list.map((m, i) => `<tr${i === 0 ? ' class="cur"' : ""}><td>${fmtWhen(m.created_at)}</td><td>${esc(m.uploader) || "—"}</td>` +
+      `<td title="${esc(m.file_name)}">${esc(m.file_name)}${m.restored_from ? ` <i>(restored #${m.restored_from})</i>` : ""}</td><td>${m.row_count}</td>` +
+      `<td>${i === 0 ? "<i>in use</i>" : `<button data-id="${m.id}">Restore</button>`}</td></tr>`).join("") + `</tbody></table>`;
+  document.body.append(box);
+  box.querySelector(".ph-x").onclick = () => box.remove();
+  box.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => {
+    const id = +b.dataset.id, m = list.find(x => x.id === id);
+    if (!confirm(`Make the upload of ${fmtWhen(m.created_at)} (${m.file_name}) the current PMS for everyone?`)) return;
+    try {
+      const [old] = await cloudFetch(`?select=rows,file_name,matched&id=eq.${id}`);
+      await cloudSave(old.rows, old.file_name, old.matched, id);
+      box.remove();
+    } catch (e) { alert("Restore failed: " + e.message); }
+  });
+}
 function zoneOfTag(tag) {
   const m = tag.match(/^(?:PS|SP)-[A-Z]{2}([A-Z]+)-/);  // PS-KMCD-1044 -> CD, SP-DDMD-1011 -> MD
   return m ? m[1] : "";
@@ -1023,7 +1102,21 @@ function buildUI() {
     try {
       const rows = await readPmsFile(f);
       const hit = rows.filter(r => supports.some(s => s.tag === r.tag.toUpperCase())).length;
-      usePms(rows, `${f.name} (${rows.length} rows, ${hit} matched in model)`, true);
+      if (!cloudOn()) { usePms(rows, `${f.name} (${rows.length} rows, ${hit} matched in model)`, true); inp.value = ""; return; }
+      // kiểm tra trước khi chia sẻ cho mọi người
+      if (rows.length < 100) throw new Error(`only ${rows.length} rows — this does not look like the full PMS file.`);
+      if (!hit) throw new Error("none of the support tags match the 3D model.");
+      const prev = cloudLast?.row_count || 0;
+      if (prev && rows.length < prev * 0.7 &&
+          !confirm(`This file has ${rows.length} rows, the current shared PMS has ${prev}. Share it anyway?`)) {
+        document.getElementById("pmsSrc").textContent = pmsSource; inp.value = ""; return;
+      }
+      try {
+        if (!(await cloudSave(rows, f.name, hit))) document.getElementById("pmsSrc").textContent = pmsSource;
+      } catch (e) {
+        usePms(rows, `${f.name} (${rows.length} rows, ${hit} matched in model) — NOT shared`, true);
+        alert("The file was loaded on this computer only — sharing failed: " + e.message);
+      }
     } catch (e) {
       document.getElementById("pmsSrc").textContent = pmsSource;
       alert("Cannot read file: " + e.message);
@@ -1040,8 +1133,13 @@ function buildUI() {
     clearInterval(pmsTimer); pmsDir = null; idbDel(IDB_DIR).catch(() => {});
     setHint("No PMS folder chosen.");
     usePms(window.PMS_DATA || [], BUILTIN, false);
+    cloudLast = null; cloudLoad();   // có PMS dùng chung thì nạp lại bản mới nhất
   };
   initDir();
+  // PMS dùng chung: nạp khi mở trang, khi quay lại tab, và mỗi 2 phút
+  cloudLoad();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) cloudLoad(true); });
+  setInterval(() => { if (!document.hidden) cloudLoad(true); }, 120000);
 }
 
 const inZones = s => (!state.zones.size || state.zones.has(s.zone)) && (!state.zones3d.size || state.zones3d.has(s.area3d))
