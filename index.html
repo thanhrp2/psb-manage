@@ -162,7 +162,7 @@
   #pmsHist .ph-x { border: 0; background: none; cursor: pointer; font-size: 14px; }
   #pmsHist table { width: 100%; border-collapse: collapse; }
   #pmsHist th, #pmsHist td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #eef0f3; white-space: nowrap; }
-  #pmsHist td:nth-child(3) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  #pmsHist td:nth-child(2) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
   #pmsHist tr.cur td { background: #eef6ff; }
   #pmsHist button { border: 1px solid #c8ced8; background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 11.5px; }
   #pmsHist button:hover { border-color: #2f7bff; color: #2f7bff; }
@@ -676,13 +676,8 @@ async function cloudLoad(quiet) {
   }
 }
 async function cloudSave(rows, fileName, matched, restoredFrom) {
-  let who = localStorage.getItem("kmdd_uploader") || "";
-  if (!restoredFrom) {
-    who = prompt("Your name (shown to everyone as the uploader):", who);
-    if (who === null) return false;              // bấm Cancel: không chia sẻ
-    who = who.trim().slice(0, 60); localStorage.setItem("kmdd_uploader", who);
-  }
-  const body = { uploader: who, file_name: String(fileName).slice(0, 200), row_count: rows.length, matched, rows, restored_from: restoredFrom || null };
+  // không hỏi tên người tải cho đơn giản
+  const body = { uploader: "", file_name: String(fileName).slice(0, 200), row_count: rows.length, matched, rows, restored_from: restoredFrom || null };
   const [m] = await cloudFetch("?select=id,created_at,uploader,file_name,row_count", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(body) });
   cloudLast = m;
   usePms(rows, cloudLabel(m), false);
@@ -698,20 +693,24 @@ async function cloudHistory() {
   const box = document.createElement("div"); box.id = "pmsHist";
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   box.innerHTML = `<div class="ph-head"><b>Shared PMS history</b><button class="ph-x" title="Close">✕</button></div>` +
-    `<table><thead><tr><th>Uploaded</th><th>By</th><th>File</th><th>Rows</th><th></th></tr></thead><tbody>` +
-    list.map((m, i) => `<tr${i === 0 ? ' class="cur"' : ""}><td>${fmtWhen(m.created_at)}</td><td>${esc(m.uploader) || "—"}</td>` +
+    `<table><thead><tr><th>Uploaded</th><th>File</th><th>Rows</th><th></th></tr></thead><tbody>` +
+    list.map((m, i) => `<tr${i === 0 ? ' class="cur"' : ""}><td>${fmtWhen(m.created_at)}</td>` +
       `<td title="${esc(m.file_name)}">${esc(m.file_name)}${m.restored_from ? ` <i>(restored #${m.restored_from})</i>` : ""}</td><td>${m.row_count}</td>` +
       `<td>${i === 0 ? "<i>in use</i>" : `<button data-id="${m.id}">Restore</button>`}</td></tr>`).join("") + `</tbody></table>`;
   document.body.append(box);
   box.querySelector(".ph-x").onclick = () => box.remove();
   box.querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => {
     const id = +b.dataset.id, m = list.find(x => x.id === id);
-    if (!confirm(`Make the upload of ${fmtWhen(m.created_at)} (${m.file_name}) the current PMS for everyone?`)) return;
+    if (box.dataset.busy || !confirm(`Make the upload of ${fmtWhen(m.created_at)} (${m.file_name}) the current PMS for everyone?`)) return;
+    box.dataset.busy = "1"; box.querySelectorAll("button[data-id]").forEach(x => x.disabled = true);   // chống bấm 2 lần
     try {
       const [old] = await cloudFetch(`?select=rows,file_name,matched&id=eq.${id}`);
       await cloudSave(old.rows, old.file_name, old.matched, id);
       box.remove();
-    } catch (e) { alert("Restore failed: " + e.message); }
+    } catch (e) {
+      alert("Restore failed: " + e.message);
+      delete box.dataset.busy; box.querySelectorAll("button[data-id]").forEach(x => x.disabled = false);
+    }
   });
 }
 function zoneOfTag(tag) {
@@ -1112,7 +1111,7 @@ function buildUI() {
         document.getElementById("pmsSrc").textContent = pmsSource; inp.value = ""; return;
       }
       try {
-        if (!(await cloudSave(rows, f.name, hit))) document.getElementById("pmsSrc").textContent = pmsSource;
+        await cloudSave(rows, f.name, hit);
       } catch (e) {
         usePms(rows, `${f.name} (${rows.length} rows, ${hit} matched in model) — NOT shared`, true);
         alert("The file was loaded on this computer only — sharing failed: " + e.message);
