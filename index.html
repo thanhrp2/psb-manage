@@ -341,9 +341,18 @@
     #viewcube { width: 70px; height: 70px; right: 4px; top: 4px; }
     #vcTools { right: 8px; top: 80px; }
     #vcTools button { width: 34px; height: 34px; }
-    /* bảng thông tin support: rộng hết màn hình, nằm dưới */
-    #info { left: 8px !important; right: 8px !important; top: auto !important; bottom: 58px; width: auto; max-height: 45dvh; overflow: auto; }
-    #info .idrag { display: none; }
+    /* thông tin support: chỉ 1 dòng tên, nằm ngay trên ô Progress */
+    #info { left: auto !important; right: 8px !important; top: auto !important; bottom: 48px; width: auto; max-width: calc(100% - 16px);
+            padding: 5px 30px 5px 10px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+    #info .idrag, #info table, #info .sups, #info .ihint { display: none !important; }
+    #info h3 { margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #info .close { top: 50%; right: 8px; transform: translateY(-50%); font-size: 14px; }
+    /* Search luôn mở (không thu gọn như trên máy tính) */
+    #srchBody[hidden] { display: block !important; }
+    #srchBody { display: block; }
+    .srch-toggle { cursor: default; }
+    .srch-toggle .chev { display: none; }
+    #srchBody > * + * { margin-top: 8px; }
     #prog { right: 8px; bottom: 10px; width: auto; max-width: calc(100% - 140px); }
     #prog:not(.min) { left: 8px; max-width: none; bottom: 58px; z-index: 6; }
     #prog.min { min-width: 0; }
