@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSB Manage</title><style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --line: #e3e5e9; --text: #1d2330; --muted: #6b7280;
+    --c-done: #2E9E44; --c-sent: #F2A900; --c-todo: #D62828; --c-none: #7B61FF; --accent: #1f6feb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); }
+  #app { display: grid; grid-template-columns: var(--side, 320px) 1fr; grid-template-rows: auto 1fr; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 24px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; white-space: nowrap; }
+  .kpis { display: flex; gap: 10px; flex-wrap: wrap; }
+  .kpi { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; user-select: none; background: #fff; }
+  .kpi.off { opacity: .4; }
+  .kpi.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: #f1f3f6; }
+  .kpi b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; background: #fff; user-select: none; }
+  .chip.on { background: var(--text); color: #fff; border-color: var(--text); }
+  label.row { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; }
+  input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  #list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 340px; overflow: auto; }
+  #list li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #list li:last-child { border-bottom: 0; }
+  #list li:hover { background: #f0f4ff; }
+  #list li.sel { background: #dbe7ff; }
+  #list .st { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  #listInfo { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  main { position: relative; overflow: hidden; }
+  /* kéo mép để đổi độ rộng khung bên trái */
+  #sideDrag { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 30; }
+  #sideDrag::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent; transition: background .15s; }
+  #sideDrag:hover::after, #sideDrag.drag::after { background: #1f6feb; }
+  body.resizing { cursor: col-resize; user-select: none; }
+  /* nền 3D tối */
+  main.dark3d #clipHint, main.dark3d #measBar { box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  #tbar button.on svg { color: inherit; }
+  .selOpt { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 8px 0 2px; cursor: pointer; user-select: none; }
+  .selOpt input { display: none; }
+  .selOpt .tgl { position: relative; width: 32px; height: 18px; border-radius: 9px; background: #cfd4dc; flex: none; transition: background .15s; }
+  .selOpt .tgl::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+  .selOpt input:checked + .tgl { background: var(--text, #111827); }
+  .selOpt input:checked + .tgl::after { left: 16px; }
+  canvas { display: block; }
+  #info { position: absolute; right: 12px; top: 12px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.08); display: none; }
+  #info h3 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  #info table { width: 100%; border-collapse: collapse; }
+  #info td { padding: 3px 0; vertical-align: top; }
+  #info td:first-child { color: var(--muted); width: 42%; }
+  #info .close { position: absolute; right: 10px; top: 8px; cursor: pointer; color: var(--muted); font-size: 16px; }
+  .tools { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+  .tools .vsep { width: 1px; background: var(--line); margin: 2px 2px; }
+  .tools .navhelp { align-self: center; padding: 6px 10px; border: 1px dashed var(--line); border-radius: 6px; background: var(--panel); cursor: help; font-size: 12px; opacity: .85; }
+  .tools button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; font: inherit; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+  .group { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .gtitle { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .gtitle::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--accent); }
+  .group:first-of-type .gtitle::before { background: #9aa1ad; }
+  .group.compact { gap: 8px; }
+  .seg { align-self: flex-start; display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 5px 12px; font: inherit; cursor: pointer; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--text); color: #fff; }
+  .fadeRow { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: 12px; color: var(--muted, #6b7280); }
+  .fadeRow[hidden] { display: none; }
+  .fadeRow input { flex: 1; min-width: 80px; height: 4px; accent-color: #1f2937; cursor: pointer; }
+  .fadeRow b { min-width: 36px; text-align: right; color: var(--text); font-weight: 600; }
+  #clipLayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #clipLayer .ch { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #fff; background: var(--ac);
+                   box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.35); pointer-events: auto; cursor: grab; touch-action: none; }
+  #clipLayer .ch::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: rgba(255,255,255,.85); }
+  #clipLayer .ch:hover, #clipLayer .ch.drag { transform: scale(1.25); }
+  #clipLayer .ch.drag { cursor: grabbing; }
+  #clipLayer .ch[hidden] { display: none; }
+  #clipLayer .cv { position: absolute; transform: translate(-50%, -170%); background: rgba(20,24,32,.85); color: #fff; font: 600 11px "Segoe UI", sans-serif;
+                   padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
+  .chips .br { flex-basis: 100%; height: 0; }
+  .chip small { color: var(--muted); margin-left: 2px; }
+  .chip.on small { color: #cfd6e2; }
+  .upload { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1.5px dashed #b9c0cc; border-radius: 8px; cursor: pointer; background: #fafbfc; }
+  .upload.drag { border-color: var(--accent); background: #eef4ff; }
+  .upload span { color: var(--muted); font-size: 12px; }
+  .src { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .src a { color: var(--accent); }
+  .dirbtn { margin-top: 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--accent); color: var(--accent); background: #fff; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+  .dirbtn:hover { background: #eef4ff; }
+  .linkbtn { border: 0; background: var(--accent); color: #fff; border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+  .kpi { padding: 4px 10px; }
+  .kpi b { font-size: 15px; }
+  .kpi .dot { width: 12px; height: 12px; border-radius: 2px; border: 1px solid rgba(0,0,0,.15); }
+  .brand { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: none; }
+  .ihint { color: var(--muted); font-size: 11px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .brand img { height: 52px; display: block; }
+  #prog { position: absolute; right: 12px; bottom: 12px; width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+  #prog .phead { display: flex; align-items: baseline; gap: 8px; }
+  #prog .phead b { font-size: 14px; }
+  #pscope { color: var(--muted); font-size: 12px; }
+  .pmin { margin-left: auto; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; padding: 0 4px; }
+  #prog.min #pbody { display: none; }
+  .pall { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 8px; }
+  .pall .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pall span { color: var(--muted); font-size: 12px; }
+  .prow { display: grid; grid-template-columns: 160px 1fr 70px; white-space: nowrap; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+  .pbar { height: 10px; background: #eceef2; border-radius: 5px; overflow: hidden; }
+  .pbar i { display: block; height: 100%; border-radius: 5px; border: 1px solid rgba(0,0,0,.12); box-sizing: border-box; }
+  .prow .pv { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .prow .pv b { color: var(--text); }
+  .pnote { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  [hidden] { display: none !important; }
+  .seg.view { align-self: center; flex: none; }
+  .seg.view button { font-weight: 600; padding: 7px 18px; font-size: 14px; }
+  .bgrow { display: flex; align-items: center; gap: 10px; }
+  .bgrow { flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .gtitle.sub::before { background: #4f86c6; }
+  #supBgRow .gtitle.sub::before { background: var(--c-none); }
+  .kpi.static { cursor: default; }
+  .chip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .plat { margin-top: 2px; }
+  .plat button { font-weight: 600; padding: 4px 14px; }
+  .plat button.miss { color: #9aa1ad; }
+  .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 240px; overflow: auto; }
+  .list li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .list li:last-child { border-bottom: 0; }
+  .list li:hover { background: #f0f4ff; }
+  .list li.sel { background: #ffe9d6; }
+  .list .st { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .pipebar { width: 14px; height: 6px; border-radius: 3px; background: #4f86c6; flex: none; }
+  #info .sups { max-height: 180px; overflow: auto; margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; }
+  #info .sups div { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
+  #info .sups div:hover { color: var(--accent); }
+  #loading { text-align: center; padding: 20px; }
+  /* header gọn: logo | giàn | Support/Piping | KPI trên 1 hàng */
+  header { gap: 14px; padding: 6px 14px; }
+  .brand { flex-direction: row; align-items: center; gap: 12px; }
+  .brand img { height: 34px; }
+  .plat { margin-top: 0; }
+  .plat button { padding: 5px 12px; }
+  .seg.view button { padding: 6px 16px; font-size: 13px; }
+  header .seg { box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  /* PMS gọn: 1 dòng tiêu đề + nguồn, 1 dòng 2 nút */
+  .pms { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .pmshead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pmshead h2 { margin: 0; flex: none; }
+  .pmssrc { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11.5px; }
+  .pmssrc #pmsSrc { display: none; }   /* chữ nguồn dữ liệu ẩn cho gọn: rê chuột lên chấm xanh để xem */
+  .pmssrc { flex: 1; cursor: help; }
+  .okdot { width: 7px; height: 7px; border-radius: 50%; background: var(--c-done); flex: none; }
+  #pmsReset { margin-left: auto; color: var(--muted); text-decoration: none; font-size: 15px; line-height: 1; padding: 0 2px; }
+  #pmsReset:hover { color: var(--accent); }
+  .pmsbtns { display: flex; gap: 6px; }
+  .pbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer; color: var(--text); white-space: nowrap; }
+  .pbtn:hover { border-color: var(--accent); color: var(--accent); background: #f5f9ff; }
+  .pbtn.drag { border: 1.5px dashed var(--accent); background: #eef4ff; color: var(--accent); }
+  #pmsHint { margin: 0; }
+  #pmsHint:empty { display: none; }
+  /* chọn giàn: thanh pill nổi, nút đang chọn màu tối (kiểu web viewer 3D) */
+  .seg.plat { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.08); overflow: visible; }
+  .plat button { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 999px; padding: 7px 16px; background: transparent; color: #4b5563; font-weight: 600; font-size: 14px; transition: background .15s, color .15s; }
+  .plat button:hover:not(.on) { background: #f3f4f6; color: var(--text); }
+  .plat button.on { background: var(--text); color: #fff; box-shadow: 0 2px 6px rgba(16,24,40,.25); }
+  .plat button.miss:not(.on) { color: #b3b9c4; }
+  .plat svg { flex: none; }
+  /* Support / Piping: nhỏ, nền xám, nút chọn nổi trắng */
+  .seg.view { border: 0; border-radius: 9px; padding: 3px; background: #eef0f3; gap: 2px; }
+  .seg.view button { display: flex; align-items: center; gap: 5px; border: 0; border-radius: 7px; padding: 4px 11px; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; }
+  .seg.view button:hover:not(.on) { color: var(--text); }
+  .seg.view button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(16,24,40,.15); }
+  /* PMS: 1 nút nhỏ upload Excel */
+  .pmshead .shared { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: .03em; color: #4b5563; background: #eef0f3; border-radius: 4px; padding: 1px 5px; cursor: help; }
+  .pms .pbtn { flex: none; padding: 3px 9px; font-size: 11.5px; border-radius: 6px; gap: 4px; margin-left: 2px; }
+  /* ViewCube góc trên phải; bảng thông tin dời xuống dưới cube */
+  #viewcube { position: absolute; right: 10px; top: 8px; width: 96px; height: 96px; user-select: none; opacity: .9; transition: opacity .2s; }
+  #viewcube:hover { opacity: 1; }
+  #viewcube canvas { display: block; }
+  #vcTools { position: absolute; right: 110px; top: 12px; display: flex; flex-direction: column; gap: 4px; }
+  #vcTools button { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.92); color: #4b5563; cursor: pointer; font: 600 13px "Segoe UI", sans-serif; box-shadow: 0 1px 3px rgba(16,24,40,.08); }
+  #vcTools button:hover { color: var(--accent); border-color: var(--accent); }
+  #vcTools .navhelp { cursor: help; }
+  /* số Rev nhỏ ở góc phải trên header */
+  header { position: relative; }
+  #appRev { position: absolute; right: 10px; top: 4px; font-size: 10.5px; color: var(--muted); letter-spacing: .3px; pointer-events: none; }
+  #vcTools button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  /* thanh Section box giữa cạnh dưới */
+  #clipChip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 5px 6px 5px 12px;
+              background: rgba(29,35,48,.92); color: #fff; border-radius: 999px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); white-space: nowrap; }
+  #clipChip .cl-ic { width: 10px; height: 10px; border: 1.5px solid #6ea8ff; border-radius: 2px; }
+  #clipChip #clipLabel { color: #c9d4e5; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  #clipChip .cl-sep { width: 1px; height: 16px; background: rgba(255,255,255,.2); }
+  #clipChip .cl-m { color: #9aa6b8; }
+  #clipChip button { border: 0; background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; min-width: 24px; height: 24px; padding: 0 8px; font: inherit; cursor: pointer; }
+  #clipChip button:hover { background: rgba(255,255,255,.25); }
+  #clipChip button.on, #clipChip button.on:hover { background: #2f7bff; }
+  #clipMargin { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+  #clipHint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(29,35,48,.92); color: #fff; padding: 7px 14px; border-radius: 999px; font-size: 12px; }
+  /* Measure (kiểu Navisworks) */
+  #measBar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; z-index: 6;
+             background: rgba(29,35,48,.94); color: #fff; border-radius: 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); white-space: nowrap; }
+  #measBar .mt { font-weight: 700; color: #ffb366; }
+  #measBar .ms { width: 1px; height: 18px; background: rgba(255,255,255,.2); }
+  #measBar button { border: 0; background: rgba(255,255,255,.1); color: #fff; border-radius: 6px; height: 26px; padding: 0 9px; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+  #measBar button:hover { background: rgba(255,255,255,.22); }
+  #measBar button.on { background: #ff8a00; }
+  #measRes { color: #dfe6f0; font-variant-numeric: tabular-nums; min-width: 120px; }
+  #measRes b { color: #fff; }
+  #measRes i { font-style: normal; color: #9aa6b8; }
+  #measLayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+  #measLayer .mp { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #ff8a00; box-shadow: 0 0 0 1.5px #fff; }
+  #measLayer .ml { position: absolute; transform: translate(-50%, -130%); background: #ff8a00; color: #fff; font: 700 13px "Segoe UI", sans-serif; padding: 2px 7px; border-radius: 3px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  #measLayer .ml.tot { background: #c2410c; }
+  #measSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #measSvg line { stroke-linecap: butt; filter: drop-shadow(0 0 1px rgba(255,255,255,.9)); }
+  #measLayer .max { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; background: rgba(60,60,60,.85); color: #fff; font: 600 12px "Segoe UI", sans-serif; border-radius: 3px; overflow: hidden; white-space: nowrap; padding-right: 6px; }
+  #measLayer .max b { padding: 2px 6px; margin-right: 6px; color: #fff; }
+  /* con trỏ bắt điểm: đỉnh = hình thoi, cạnh = hình thoi nhỏ + gạch, mặt = vòng tròn */
+  #measSnap { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: none; }
+  #measSnap::before { content: ""; position: absolute; inset: 0; border: 1.5px solid #fff; outline: 1px solid rgba(0,0,0,.55); }
+  #measSnap.vertex::before { transform: rotate(45deg) scale(.8); }
+  #measSnap.edge::before { transform: rotate(45deg) scale(.5); }
+  #measSnap.edge::after { content: ""; position: absolute; left: -4px; right: -4px; top: 10px; height: 1.5px; background: #fff; }
+  #measSnap.face::before { border-radius: 50%; transform: scale(.45); }
+  #info { top: 112px; right: 150px; padding-top: 4px; z-index: 5; }
+  #info .idrag { height: 14px; margin: 0 -14px 4px; display: grid; place-items: center; cursor: move; touch-action: none; }
+  #info .idrag i { width: 36px; height: 4px; border-radius: 2px; background: #d5d9e0; }
+  #info .idrag:hover i { background: var(--accent); }
+  #info .close { top: 14px; }
+  /* Progress gọn hơn, tự ẩn khi đang xoay / pan / zoom */
+  #prog { width: 290px; padding: 8px 10px; transition: opacity .25s, transform .25s; }
+  #prog .phead b { font-size: 13px; }
+  #pscope { font-size: 11px; }
+  .pall { margin: 4px 0 6px; gap: 6px; }
+  .pall .big { font-size: 20px; }
+  .pall span { font-size: 11px; }
+  .prow { grid-template-columns: 118px 1fr 54px; gap: 6px; margin: 3px 0; font-size: 11px; }
+  .pbar { height: 7px; }
+  .pnote { font-size: 10px; margin-top: 4px; }
+  #phead { cursor: pointer; user-select: none; }
+  #pmini { display: none; font-weight: 700; font-size: 13px; color: var(--c-done); }
+  #prog.min { width: auto; min-width: 220px; padding: 6px 10px; }
+  #prog.min #pmini { display: inline; }
+  #prog.min #pscope { display: none; }
+  #prog .pmin { font-size: 12px; }
+  #prog.busy { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  /* ô trạng thái: 1 hàng, các ô rộng bằng nhau; số to ở trên, nhãn nhỏ ở dưới, vạch màu bên trái */
+  .kpis { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
+  .kpi { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; row-gap: 1px;
+         padding: 5px 10px 5px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; overflow: hidden; transition: box-shadow .15s, opacity .15s; }
+  .kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--kc, #4f86c6); }
+  .kpi:hover { box-shadow: 0 2px 8px rgba(16,24,40,.08); }
+  .kpi .dot { width: 9px; height: 9px; border-radius: 50%; border: 0; }
+  .kpi b { font-size: 16px; line-height: 1.15; font-weight: 700; white-space: nowrap; }
+  .kpi .lab { grid-column: 1 / 3; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi.on { border-color: var(--kc, var(--text)); box-shadow: inset 0 0 0 1px var(--kc, var(--text)); background: #fafbfc; }
+  .kpi.off { opacity: .45; }
+  /* ngày cập nhật model 3D */
+  .mdate { display: flex; align-items: center; gap: 7px; padding: 3px 10px 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #4b5563; cursor: default; white-space: nowrap; }
+  .mdate span { display: grid; line-height: 1.15; }
+  .mdate small { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .mdate b { font-size: 12.5px; color: #111827; font-variant-numeric: tabular-nums; }
+  .mdate.old b { color: #b45309; }
+  /* Search nhiều tag */
+  .gtitle .g-note { font-weight: 400; font-size: 11px; color: var(--muted); }
+  .srch-toggle { cursor: pointer; user-select: none; }
+  .srch-toggle .chev { margin-left: auto; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: #4b5563; font-size: 13px; transition: transform .15s, background .15s; }
+  .srch-toggle:hover .chev { background: #eef0f3; color: var(--accent); }
+  .srch-toggle.open .chev { transform: rotate(90deg); }
+  #srchGroup .gtitle::before { background: #0f8a6c; }
+  button.mini { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; color: #4b5563; }
+  button.mini:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button.mini:disabled { opacity: .4; cursor: default; }
+  .srch-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  #srchBox { width: 100%; resize: vertical; min-height: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; font: 12px/1.45 Consolas, "Cascadia Mono", monospace; }
+  #srchBox:focus { outline: 2px solid #cfe0ff; border-color: var(--accent); }
+  .srch-btns { display: flex; align-items: center; gap: 6px; }
+  .srch-btns button { flex: none; white-space: nowrap; border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .srch-btns button.primary { background: #0f8a6c; border-color: #0f8a6c; color: #fff; }
+  .srch-btns button.primary:hover { background: #0c745b; }
+  #srchSum { font-size: 11px; color: var(--muted); line-height: 1.3; }
+  #srchSum .miss { color: #c0392b; }
+  .srch-pager { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 6px; font-size: 12px; font-weight: 600; }
+  .srch-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; table-layout: fixed; border: 1px solid var(--line); border-radius: 6px; }
+  .srch-tbl th { text-align: left; font-weight: 700; padding: 5px 6px; background: #f6f7f9; border-bottom: 1px solid var(--line); }
+  .srch-tbl th:nth-child(1) { width: 24px; } .srch-tbl th:nth-child(3) { width: 48%; }
+  .srch-tbl td { padding: 4px 6px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srch-tbl tbody tr { cursor: pointer; }
+  .srch-tbl tbody tr:hover { background: #f0f4ff; }
+  .srch-tbl tbody tr.sel { background: #dbe7ff; }
+  .srch-tbl td .dot { width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
+  .srch-tbl td.nf { color: #c0392b; font-style: italic; }
+  #tip { position: absolute; pointer-events: none; background: rgba(29,35,48,.9); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px; display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="pms.js"></script></head>
+<body>
+<div id="app">
+  <header>
+    <span id="appRev" title="App revision"></span>
+    <div class="brand">
+      <img id="logo" alt="PTSC Supply Base" src="data:image/png;base64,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">
+      <div class="seg plat" id="plat" title="Choose platform"></div>
+      <div class="mdate" id="mdate" hidden><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg><span><small>Model 3D</small><b id="mdateTxt"></b></span></div>
+    </div>
+    <div class="seg view" id="viewSeg" hidden title="What to view">
+      <button data-v="sup"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3h10M5 3v10M11 3v10M3 13h10"/></svg>Support</button><button data-v="pip"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 5h7a3 3 0 0 1 3 3v6M2 9h5"/></svg>Piping</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </header>
+  <aside>
+    <section class="pms">
+      <div class="pmshead"><h2>PMS</h2><span class="shared" title="One PMS file shared by Khanh My and Dam Doi: upload once and both platforms update">KM + DD</span>
+        <span class="pmssrc" title="PMS data in use"><i class="okdot"></i><span id="pmsSrc"></span></span>
+        <a href="#" id="pmsReset" title="Clear loaded data, go back to built-in pms.js">↺</a>
+        <label class="pbtn" id="drop" title="Upload PMS Excel (PipeSupport.xlsx / .csv) — click or drag & drop here">
+          <input type="file" id="pmsFile" accept=".xlsx,.xls,.xlsm,.csv" hidden><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10"/></svg>Excel</label>
+      </div>
+      <div class="src" id="pmsHint"></div>
+    </section>
+    <div class="group compact" id="srchGroup">
+      <div class="gtitle srch-toggle" id="srchHide" title="Expand / collapse Search">Search <span class="g-note">tag / line</span><span class="chev">▸</span></div>
+      <div id="srchBody" hidden>
+        <div class="srch-head"><span>Tag / line list (one per line)</span><button class="mini" id="srchClear">✎ Clear</button></div>
+        <textarea id="srchBox" rows="4" spellcheck="false" placeholder="PS-DDCD-1001&#10;SP-DDWSP-2004&#10;50-DH-51003&#10;(Ctrl+Enter = Search)"></textarea>
+        <div class="srch-btns">
+          <button class="primary" id="srchGo">🔍 Search</button>
+          <button id="srchStop" title="Clear the search filter and show everything again">Stop</button>
+          <span id="srchSum"></span>
+        </div>
+        <div id="srchRes" hidden>
+          <div class="srch-pager"><button class="mini" id="srchPrev">◀ Prev</button><span id="srchPage">- / -</span><button class="mini" id="srchNext">Next ▶</button></div>
+          <table class="srch-tbl"><thead><tr><th>#</th><th>Tag</th><th>Status</th></tr></thead><tbody id="srchRows"></tbody></table>
+        </div>
+      </div>
+    </div>
+    <div class="group compact">
+      <div class="gtitle">Structure</div>
+      <div class="seg" id="strMode">
+        <button data-m="fade">Faded</button><button data-m="show" class="on">Solid</button><button data-m="hide">Hidden</button>
+      </div>      <div class="chips" id="strZones"></div>
+      <div class="bgrow" id="pipBgRow" hidden><div class="gtitle sub">Piping</div>
+        <div class="seg" id="pipBg"><button data-m="fade" title="Piping faded as background">Faded</button><button data-m="status" title="Piping solid, coloured by system (CC, DH, PM…)">Status</button><button data-m="hide" class="on">Hidden</button></div>
+      </div>
+      <div class="bgrow" id="supBgRow" hidden><div class="gtitle sub">Supports</div>
+        <div class="seg" id="supBg"><button data-m="fade">Faded</button><button data-m="status" class="on">Status</button><button data-m="hide">Hidden</button></div>
+      </div>
+    </div>
+    <div class="group compact" id="pipGroup" hidden>
+      <div class="gtitle">Piping</div>
+      <h2>System</h2>
+      <div class="chips" id="pipSys" title="System"></div>
+      <input type="search" id="pq" placeholder="Search line, e.g. 50-CO-64002">
+      <div class="src" id="plistInfo"></div>
+      <ul class="list" id="plist"></ul>
+    </div>
+    <div class="group" id="supGroup">
+      <div class="gtitle">Support</div>
+      <div class="seg" id="supMode" title="Pipe support display"><button data-m="fade" title="Supports faded, to see structure / piping behind">Faded</button><button data-m="status" class="on" title="Coloured by PMS progress">Status</button><button data-m="hide" title="Hide all supports (the selected support and Search results stay visible)">Hidden</button></div>
+      <label class="selOpt" title="On: selecting a support, or filtering a status box (Fit-up, Painted…), hides all other supports · Off: when selecting, other supports keep their status colours; when filtering, other supports stay visible but faded">
+        <input type="checkbox" id="selHide"><span class="tgl"></span>Hide other supports on select / filter</label>
+      <section>
+        <h2>Area (PMS deck)</h2>
+        <div class="chips" id="zones"></div>
+      </section>
+      <section>
+        <h2>List</h2>
+        <input type="search" id="q" placeholder="Search support tag">
+        <div id="listInfo"></div>
+        <ul id="list"></ul>
+      </section>
+    </div>
+  </aside>
+  <main id="view">
+    <div id="sideDrag" title="Drag to resize the left panel (double-click: reset)"></div>
+    <div id="loading">Loading 3D model…</div>
+    <div id="info"><div class="idrag" id="infoDrag" title="Drag to move the panel (double-click: reset position)"><i></i></div><span class="close" id="infoClose">✕</span><h3 id="infoTitle"></h3><table id="infoTable"></table><div class="sups" id="infoSups" hidden></div><div class="ihint" id="infoHint">Other supports are hidden — press Esc, click ✕ or empty space to show all.</div></div>
+    <div id="viewcube" title="Click a face / edge / corner to change the view&#10;—&#10;Mouse wheel: zoom at cursor · Middle button: pan · Shift + middle button: orbit&#10;Left drag: orbit · Right drag: pan · Double-click: focus&#10;Home / double-click middle button: zoom all · F: zoom to selection&#10;1-5: Iso / Top / Front / Right / Left · B: Section box · G: Grid · D: Dark background · I: Info panel · Esc: clear selection"></div>
+    <div id="vcTools">
+      <button id="fit" title="Zoom all (Home · double-click middle button)"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5"/></svg></button>
+      <button id="reset" title="Clear all filters"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12l-4.5 5.5V13l-3-1.5V8.5zM11 11l3 3M14 11l-3 3"/></svg></button>
+      <button id="clipBtn" title="Section box (B): cut the model to the area around the selected line / support"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 1.8 13.5 4.9v6.2L8 14.2 2.5 11.1V4.9z" stroke-dasharray="2 1.6"/><path d="M8 5.2 10.8 6.8v3.2L8 11.6 5.2 10V6.8z" fill="currentColor" fill-opacity=".25"/></svg></button>
+      <button id="measBtn" title="Measure (M): distance / polyline / angle, snaps to vertices and edges"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 10.5 2.5l3 3-8 8z"/><path d="M5 8l1.3 1.3M7 6l1.8 1.8M9 4l1.3 1.3"/></svg></button>
+      <button id="gridBtn" title="Grid (G): grid lines 1A, 1, 2… / A, B… at deck level (selected Structure deck, the selected support's deck, or the deck nearest the view)"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 2v12M11 2v12M2 5h12M2 11h12" stroke-dasharray="3 1.5"/><circle cx="5" cy="2" r="1.4" fill="currentColor"/><circle cx="2" cy="11" r="1.4" fill="currentColor"/></svg></button>
+      <button id="bgBtn" title="Dark / light 3D background (D)"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.5 9.5A5.8 5.8 0 0 1 6.5 2.5a5.8 5.8 0 1 0 7 7z"/></svg></button>
+      <button id="infoBtn" class="on" title="Show / hide the info panel when selecting a support / line (I)"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M5 6h6M5 8.5h6M5 11h3.5"/></svg></button>
+    </div>
+    <div id="prog" class="min">
+      <div class="phead" id="phead" title="Click to expand / collapse"><b>Progress</b><span id="pmini"></span><span id="pscope"></span><span class="pmin" id="pmin">▴</span></div>
+      <div id="pbody"></div>
+    </div>
+    <div id="measLayer"><div id="measSnap"></div></div>
+    <div id="measBar" hidden>
+      <span class="mt">Measure</span>
+      <button data-mm="p2p" class="on" title="Point to Point: click 2 points">Point to Point</button>
+      <button data-mm="line" title="Point Line: click several points, lengths are added up">Point Line</button>
+      <button data-mm="angle" title="Angle: click 3 points (the middle one is the vertex)">Angle</button>
+      <span class="ms"></span><span id="measRes"><i>Click the first point</i></span><span class="ms"></span>
+      <button id="measClear" title="Clear measurements (Esc)">Clear</button>
+      <button id="measOff" title="Exit Measure (M)">✕</button>
+    </div>
+    <div id="clipChip" hidden>
+      <span class="cl-ic"></span><b>Section box</b><span id="clipLabel"></span>
+      <span class="cl-sep"></span>
+      <button id="clipModeMove" title="Move: drag the X / Y / Z arrows (or a plane square) at the box centre to move the whole box · click again to hide">✥ Move</button><button id="clipModeSize" title="Scale: drag an X / Y / Z handle at the box centre to enlarge / shrink the box along that axis · click again to hide">⇲ Scale</button><button id="clipFrameBtn" title="Show / hide the box frame (the model stays cut)">▢ Frame</button>
+      <span class="cl-sep"></span><span class="cl-m">Margin</span>
+      <button id="clipMinus" title="Shrink the box by 0.5 m">−</button><span id="clipMargin"></span><button id="clipPlus" title="Grow the box by 0.5 m">+</button>
+      <span class="cl-sep"></span>
+      <button id="clipFollow" title="Move the box to the selected line / support">Fit to selection</button>
+      <button id="clipOff" title="Turn off Section box (B)">✕</button>
+    </div>
+    <div id="clipHint" hidden></div>
+    <div id="tip"></div>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+// ---------- giàn: mỗi giàn 1 file model_<MÃ>.js cạnh index.html ----------
+const PLATFORMS = [{ key: "KM", name: "Khanh My" }, { key: "DD", name: "Dam Doi" }];
+const PLAT = (() => {
+  const q = (new URLSearchParams(location.search).get("g") || "").toUpperCase();
+  const k = q || localStorage.getItem("kmdd_plat") || PLATFORMS[0].key;
+  return PLATFORMS.some(p => p.key === k) ? k : PLATFORMS[0].key;
+})();
+const PLAT_NAME = PLATFORMS.find(p => p.key === PLAT).name;
+localStorage.setItem("kmdd_plat", PLAT);
+document.title = `PSB Manage – ${PLAT_NAME}`;
+// bấm logo: tải lại trang, xóa mọi bộ lọc / lựa chọn / Search / Section box (giữ giàn và chế độ xem đang dùng)
+{
+  const logo = document.getElementById("logo");
+  logo.style.cursor = "pointer"; logo.title = "Reload the page and clear all filters";
+  logo.onclick = () => { location.href = location.pathname + "?g=" + PLAT; };
+}
+{
+  const seg = document.getElementById("plat");
+  PLATFORMS.forEach(p => {
+    const b = document.createElement("button");
+    // icon giàn khoan: sàn + chân + tháp
+    b.innerHTML = `<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h14M4 12h12M5 9l-1.5 9M15 9l1.5 9M8 9v9M12 9v9M12 9V3l3 6"/></svg><span></span>`;
+    b.querySelector("span").textContent = p.name; b.title = `${p.name} (model_${p.key}.js)`;
+    if (p.key === PLAT) b.className = "on";
+    // đổi giàn = mở lại trang với ?g=MÃ (giải phóng model cũ khỏi bộ nhớ)
+    b.onclick = () => { if (p.key !== PLAT) { localStorage.setItem("kmdd_plat", p.key); location.search = "?g=" + p.key; } };
+    seg.append(b);
+  });
+}
+// PMS dùng chung cho mọi giàn (1 file PipeSupport.xlsx chứa cả tag KM và DD, tag không trùng nhau)
+const LS_PMS = "kmdd_pms", IDB_DIR = "pmsDir";
+const PMS_VER = 2;  // tăng khi đổi cách đọc cột Excel -> dữ liệu tải lên bằng bản cũ tự bị bỏ
+
+// ---------- dữ liệu PMS ----------
+// Màu theo legend tiến độ (số đầu của trạng thái PMS -> nhóm màu)
+const CATS = [
+  { key: "nyf",   label: "Not yet fabricated",        color: "#808080", codes: "01" },
+  { key: "fit",   label: "Fit-up completed",          color: "#00A000", codes: "2" },
+  { key: "weld",  label: "Welding completed",         color: "#800080", codes: "3" },
+  { key: "sent",  label: "Sent to painting WS",       color: "#FF0000", codes: "4" },
+  { key: "rel",   label: "Released from painting WS", color: "#8B0000", codes: "5" },
+  { key: "sfit",  label: "Site fit-up completed",     color: "#99FF00", codes: "6" },
+  { key: "sweld", label: "Site welding completed",    color: "#FFFF00", codes: "7" },
+  { key: "none",  label: "PMS not updated",       color: "#A9C4EB", codes: "" },
+];
+const CAT = Object.fromEntries(CATS.map(c => [c.key, c]));
+const toMap = rows => new Map(rows.map(r => [String(r.tag).trim().toUpperCase(), r]));
+const BUILTIN = window.PMS_DATA?.length ? "Built-in data (pms.js)" : "No PMS data yet — upload a file or choose the PMS folder";
+let pmsSource = BUILTIN;
+let pms = toMap(window.PMS_DATA || []);
+try {
+  const saved = JSON.parse(localStorage.getItem(LS_PMS) || "null");
+  // chỉ dùng file đã tải lên nếu đọc bằng bộ đọc hiện tại (cột FitupToSite / WeldToSite) và mới hơn pms.js có sẵn
+  const built = Date.parse(window.PMS_INFO?.built || "") || 0;
+  const okSaved = saved && saved.rows?.length && saved.ver === PMS_VER && (saved.at || 0) > built;
+  if (saved && !okSaved) localStorage.removeItem(LS_PMS);
+  if (okSaved) {
+    pms = toMap(saved.rows);
+    pmsSource = String(saved.source).replace(" dòng", " rows").replace(" khớp model", " matched in model").replace("(sửa ", "(modified ");
+  }
+} catch {}
+const STATUS_EN = ["0. Not started", "1. Cut", "2. Fab. fit-up", "3. Fab. welded", "4. Sent to painting",
+  "5. Painting completed", "6. Site fit-up", "7. Site welded"];
+const statusEn = st => { const n = parseInt(String(st || "")); return isNaN(n) ? (st || "") : (STATUS_EN[n] || st); };
+function catOf(tag) {
+  const r = pms.get(tag);
+  if (!r) return "none";
+  const s = String(r.status || "").charAt(0);
+  return (CATS.find(c => c.codes && c.codes.includes(s)) || CAT.nyf).key;
+}
+
+// ---------- đọc file PMS tải lên (cùng quy tắc với cột Status trong Power BI) ----------
+const STATUS = [
+  ["WeldToSite", "7. Lắp đặt - Đã hàn"],     // Site welding
+  ["FitupToSite", "6. Lắp đặt - Fitup"],     // Site fit-up
+  ["CompletedPainting", "5. Sơn hoàn thành"],
+  ["SentToPainting", "4. Đã gửi sơn"],
+  ["FabWS_WeldDate", "3. Gia công - Đã hàn"],
+  ["FabWS_FitupDate", "2. Gia công - Fitup"],
+  ["FabWS_CuttingDate", "1. Đã cắt"],
+];
+const filled = v => v !== undefined && v !== null && String(v).trim() !== "";
+function fmtDate(v) {
+  if (!filled(v)) return "";
+  const p = n => String(n).padStart(2, "0");
+  if (v instanceof Date && !isNaN(v)) {
+    // SheetJS tạo ngày theo giờ máy; cộng 12h rồi lấy ngày địa phương để tránh lệch múi giờ
+    const d = new Date(v.getTime() + 12 * 36e5);
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+  }
+  if (typeof v === "number" && v > 20000 && v < 80000) {
+    const d = new Date(Math.round((v - 25569) * 864e5));
+    return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  }
+  return String(v);
+}
+// ---------- thư mục PMS: chọn 1 lần, trang tự đọc file mới nhất ----------
+const idb = (mode, fn) => new Promise((ok, bad) => {
+  const rq = indexedDB.open("kmdd", 1);
+  rq.onupgradeneeded = () => rq.result.createObjectStore("kv");
+  rq.onerror = () => bad(rq.error);
+  rq.onsuccess = () => {
+    const tx = rq.result.transaction("kv", mode), r = fn(tx.objectStore("kv"));
+    tx.oncomplete = () => ok(r && r.result); tx.onerror = () => bad(tx.error);
+  };
+});
+const idbGet = k => idb("readonly", s => s.get(k));
+const idbSet = (k, v) => idb("readwrite", s => s.put(v, k));
+const idbDel = k => idb("readwrite", s => s.delete(k));
+let pmsDir = null, pmsSeen = "", pmsTimer = null;
+
+async function newestPms(dir) {
+  let best = null;
+  for await (const h of dir.values()) {
+    if (h.kind !== "file" || !/\.(xlsx|xlsm|xls|csv)$/i.test(h.name) || h.name.startsWith("~$")) continue;
+    const f = await h.getFile();
+    const score = [/pipesupport/i.test(h.name) ? 1 : 0, f.lastModified];
+    if (!best || score[0] > best.score[0] || (score[0] === best.score[0] && score[1] > best.score[1])) best = { f, score };
+  }
+  return best && best.f;
+}
+async function syncDir(force) {
+  if (!pmsDir) return;
+  try {
+    const f = await newestPms(pmsDir);
+    if (!f) { setHint(`Folder "${pmsDir.name}" has no PipeSupport.xlsx file`); return; }
+    const key = f.name + "|" + f.lastModified;
+    if (key === pmsSeen && !force) return;
+    pmsSeen = key;
+    const rows = await readPmsFile(f);
+    const hit = rows.filter(r => supports.some(s => s.tag === r.tag.toUpperCase())).length;
+    const d = new Date(f.lastModified), p = n => String(n).padStart(2, "0");
+    const t = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    usePms(rows, `${f.name} (modified ${t}; ${rows.length} rows, ${hit} matched in model)`, true);
+    setHint(`Reading from folder "${pmsDir.name}" — copy a new file in and the page updates itself.`);
+  } catch (e) {
+    setHint("Cannot read PMS folder: " + e.message);
+  }
+}
+function startDir(dir) {
+  pmsDir = dir; pmsSeen = "";
+  clearInterval(pmsTimer); pmsTimer = setInterval(() => syncDir(false), 20000);
+  return syncDir(true);
+}
+function setHint(html, btn) {
+  const el = document.getElementById("pmsHint"); el.textContent = html;
+  if (btn) { const b = document.createElement("button"); b.className = "linkbtn"; b.textContent = btn.text; b.onclick = btn.onclick; el.append(" ", b); }
+}
+async function initDir() {
+  const pick = document.getElementById("pickDir");  // nút chọn thư mục đã bỏ khỏi giao diện; vẫn nạp lại thư mục cũ nếu có
+  if (!window.showDirectoryPicker) { if (pick) pick.hidden = true; return; }
+  if (pick) pick.onclick = async () => {
+    try {
+      const dir = await showDirectoryPicker({ id: "kmdd-pms", mode: "read" });
+      await startDir(dir);
+      idbSet(IDB_DIR, dir).catch(() => setHint("Loaded, but the browser could not remember this folder for next time."));
+    } catch (e) { if (e.name !== "AbortError") setHint("Error: " + e.message); }
+  };
+  let dir = null;
+  try { dir = await idbGet(IDB_DIR); } catch {}
+  if (!dir) { setHint(""); return; }
+  if ((await dir.queryPermission({ mode: "read" })) === "granted") return startDir(dir);
+  // trình duyệt cần 1 cú bấm để cho phép đọc lại thư mục sau khi mở trang
+  setHint(`Folder "${dir.name}".`, { text: "Click to load latest PMS", onclick: async () => {
+    if ((await dir.requestPermission({ mode: "read" })) === "granted") startDir(dir);
+  } });
+}
+
+function parseGrid(grid) {
+    const hi = grid.slice(0, 15).findIndex(row => row.some(c => String(c).trim().toLowerCase() === "supporttag"));
+    if (hi < 0) return null;
+    const head = grid[hi].map(h => String(h).trim().toLowerCase());
+    const col = k => head.indexOf(k.toLowerCase());
+    const get = (row, k) => { const i = col(k); return i < 0 ? "" : row[i]; };
+    const rows = [];
+    for (const row of grid.slice(hi + 1)) {
+      const tag = String(get(row, "SupportTag")).trim();
+      if (!tag) continue;
+      const st = STATUS.find(([k]) => filled(get(row, k)));
+      rows.push({
+        tag, status: st ? st[1] : "0. Chưa bắt đầu", name: get(row, "SupportName"), deck: get(row, "Deck"),
+        loc: get(row, "Location"), w: get(row, "SupportWeight"), line: get(row, "MainPipingLine"),
+        cut: fmtDate(get(row, "FabWS_CuttingDate")), fit: fmtDate(get(row, "FabWS_FitupDate")),
+        weld: fmtDate(get(row, "FabWS_WeldDate")), paint: fmtDate(get(row, "SentToPainting")),
+        painted: fmtDate(get(row, "CompletedPainting")), sfit: fmtDate(get(row, "FitupToSite")),
+        sweld: fmtDate(get(row, "WeldToSite")),
+      });
+    }
+    return rows;
+}
+async function readPmsFile(file) {
+  const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+  for (const name of wb.SheetNames) {
+    const rows = parseGrid(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "", raw: true }));
+    if (rows) return rows;
+  }
+  throw new Error("No SupportTag column found in the file.");
+}
+function usePms(rows, source, save) {
+  pms = toMap(rows); pmsSource = source;
+  if (save) { try { localStorage.setItem(LS_PMS, JSON.stringify({ rows, source, ver: PMS_VER, at: Date.now() })); } catch {} }
+  supports.forEach(s => { s.cat = catOf(s.tag); s.zone = areaOf(s.tag); if (selected !== s) s.mesh.material = catMats[s.cat]; });
+  if (selected) select(selected);
+  document.getElementById("pmsSrc").textContent = pmsSource;
+  buildZones(); apply();
+}
+function zoneOfTag(tag) {
+  const m = tag.match(/^(?:PS|SP)-[A-Z]{2}([A-Z]+)-/);  // PS-KMCD-1044 -> CD, SP-DDMD-1011 -> MD
+  return m ? m[1] : "";
+}
+// Khu vực: ưu tiên cột Deck trong PMS, không có thì suy ra từ tag
+function areaOf(tag) {
+  const d = String(pms.get(tag)?.deck || "").trim().toUpperCase();
+  return d || zoneOfTag(tag) || "Other";
+}
+
+// ---------- 3D ----------
+const view = document.getElementById("view");
+// logarithmicDepthBuffer: chiều sâu chính xác cả khi zoom rất sát -> hết chớp màu (z-fighting) giữa các mặt sát nhau
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0xf4f5f7);
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f5f7);
+// ---- nền 3D sáng / tối (nút mặt trăng, phím D), nhớ lần trước ----
+const BG = { light: 0xf4f5f7, dark: 0x16191f };
+function setDark(on) {
+  const c = on ? BG.dark : BG.light;
+  renderer.setClearColor(c); scene.background.set(c);
+  view.classList.toggle("dark3d", on);
+  document.getElementById("bgBtn").classList.toggle("on", on);
+  localStorage.setItem("kmdd_dark", on ? "1" : "");
+  if (typeof refreshGrid === "function") refreshGrid();
+}
+// ---- kéo mép khung trái để đổi độ rộng (240 – 700 px), nhớ lần trước ----
+{
+  const app = document.getElementById("app"), drag = document.getElementById("sideDrag");
+  const setW = w => { w = Math.max(240, Math.min(700, Math.round(w))); app.style.setProperty("--side", w + "px"); return w; };
+  const saved = +localStorage.getItem("kmdd_side"); if (saved) setW(saved);
+  let st = null;
+  drag.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); drag.setPointerCapture(e.pointerId);
+    st = { x: e.clientX, w: document.querySelector("aside").getBoundingClientRect().width };
+    drag.classList.add("drag"); document.body.classList.add("resizing");
+  });
+  drag.addEventListener("pointermove", e => { if (st) setW(st.w + e.clientX - st.x); });
+  const end = () => {
+    if (!st) return; st = null; drag.classList.remove("drag"); document.body.classList.remove("resizing");
+    localStorage.setItem("kmdd_side", parseInt(getComputedStyle(app).getPropertyValue("--side")) || "");
+  };
+  drag.addEventListener("pointerup", end); drag.addEventListener("pointercancel", end);
+  drag.addEventListener("dblclick", () => { app.style.removeProperty("--side"); localStorage.removeItem("kmdd_side"); });
+}
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.15;
+// chuột kiểu Navisworks: lăn = zoom tại con trỏ, giữ nút giữa = pan, Shift + nút giữa = xoay;
+// thêm: kéo trái = xoay, kéo phải = pan (cho người dùng touchpad / quen Speckle)
+controls.zoomToCursor = true;
+controls.screenSpacePanning = true;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+renderer.domElement.addEventListener("contextmenu", e => e.preventDefault());
+// đang thao tác (xoay / pan / zoom) thì ẩn bảng Progress, thả tay 0.8 s sau hiện lại
+{
+  let t = null; const prog = () => document.getElementById("prog");
+  controls.addEventListener("start", () => { clearTimeout(t); prog()?.classList.add("busy"); });
+  controls.addEventListener("end", () => { clearTimeout(t); t = setTimeout(() => prog()?.classList.remove("busy"), 800); });
+}
+renderer.domElement.addEventListener("auxclick", e => e.preventDefault());
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(1, 2, 1.5);
+scene.add(sun);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view); resize();
+
+const strMat = new THREE.MeshPhongMaterial({ color: 0xb8bec8, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.18, depthWrite: false });
+const strMatSolid = new THREE.MeshPhongMaterial({ color: 0xb8bec8, flatShading: true, side: THREE.DoubleSide });
+const catMats = Object.fromEntries(CATS.map(c => [c.key, new THREE.MeshPhongMaterial({ color: c.color, flatShading: true, side: THREE.DoubleSide })]));
+const otherMat = new THREE.MeshPhongMaterial({ color: 0x9aa1ad, flatShading: true, side: THREE.DoubleSide });
+const selMat = new THREE.MeshPhongMaterial({ color: 0x1f6feb, emissive: 0x0b3d91, flatShading: true, side: THREE.DoubleSide });
+const pipMat = new THREE.MeshPhongMaterial({ color: 0x4f86c6, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.3, depthWrite: false });
+const pipMatSolid = new THREE.MeshPhongMaterial({ color: 0x4f86c6, flatShading: true, side: THREE.DoubleSide });
+const pipSelMat = new THREE.MeshPhongMaterial({ color: 0xff7a00, emissive: 0x7a3300, flatShading: true, side: THREE.DoubleSide });
+const supSolidMat = new THREE.MeshPhongMaterial({ color: 0x8a93a3, flatShading: true, side: THREE.DoubleSide });
+const supFadeMat =new THREE.MeshPhongMaterial({ color: 0x8a93a3, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.25, depthWrite: false });
+// support ngoài nhóm đang lọc (công tắc Hide tắt): giữ màu trạng thái nhưng trong mờ
+const catFadeMats = Object.fromEntries(CATS.map(c => [c.key, new THREE.MeshPhongMaterial({ color: c.color, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.15, depthWrite: false })]));
+// màu riêng từng hệ piping (CO, DH, PG…) khi xem Piping
+const sysColor = {}, sysMats = {};
+function setupSysColors() {
+  [...new Set(pipes.map(p => p.sys))].sort().forEach((s, i) => {
+    const c = new THREE.Color().setHSL(((i * 137.508) % 360) / 360, 0.62, 0.47);
+    sysColor[s] = "#" + c.getHexString();
+    sysMats[s] = new THREE.MeshPhongMaterial({ color: c, flatShading: true, side: THREE.DoubleSide });
+  });
+}
+
+const supports = [];   // {tag, mesh, cat, zone, type}
+const structures = []; // {zone, mesh}
+const pipes = [];      // {line, sys, mesh}
+const others = [];
+let selected = null, selPipe = null, lineSups = null;  // lineSups: support thuộc line đang chọn (theo PMS)
+const multiSel = new Set();   // chọn nhiều support (Ctrl + bấm); selected = cây bấm sau cùng (hiện trong bảng thông tin)
+// đang chọn = cây bấm chọn, cây trong nhóm Ctrl + bấm, hoặc kết quả Search -> cùng tô xanh chọn
+const isSel = x => x === selected || multiSel.has(x) || !!state.foundSup?.has(x);
+
+const state = {
+  strMode: "show", strZones: new Set(),                 // kết cấu
+  view: "sup",                                          // chế độ xem: "sup" support / "pip" piping
+  pipBg: "hide", supBg: "status", supMode: "status", selOthers: localStorage.getItem("kmdd_selothers") === "hide" ? "hide" : "show",                      // nền: piping khi xem support, support khi xem piping
+  pipSys: new Set(), pq: "",                            // piping
+  foundSup: null, foundPip: null,                       // kết quả ô Search nhiều tag (null = không lọc)
+  zones: new Set(), zones3d: new Set(), types: new Set(), // support: khu vực PMS / khu vực 3D / loại PS-SP
+  cats: new Set(), onlyList: false, q: "",           // cats rỗng = hiện tất cả trạng thái
+};
+// line "50-CO-64002-11490X" -> size 50, hệ CO, số 64002, spec 11490X
+function lineParts(line) {
+  const p = line.split("-");
+  return { size: p[0], sys: p[1] || "", no: p[2] || "", spec: p.slice(3).join("-") };
+}
+const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+// support nào thuộc line này: cột MainPipingLine trong PMS chứa "hệ + số line" (vd CO64002)
+function supportsOfLine(line) {
+  const { sys, no } = lineParts(line), key = norm(sys + no);
+  if (!key || !no) return new Set();
+  return new Set(supports.filter(s => norm(pms.get(s.tag)?.line).includes(key)));
+}
+
+// model mới được nén gzip (tiền tố "gz:"), model cũ là GLB thô — đọc được cả 2
+async function b64ToBuf(b64) {
+  const gz = b64.startsWith("gz:");
+  const bin = atob(gz ? b64.slice(3) : b64); const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  if (!gz) return out.buffer;
+  return new Response(new Blob([out]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
+// nạp model của giàn đang chọn: model_<MÃ>.js (KM còn nhận model.js kiểu cũ)
+function loadScript(src) {
+  return new Promise((ok, bad) => {
+    const s = document.createElement("script"); s.src = src;
+    s.onload = ok; s.onerror = () => bad(new Error(src)); document.head.append(s);
+  });
+}
+// ngày cập nhật model 3D (do export_glb.py ghi vào model_XX.js)
+function showModelDate() {
+  const m = window.MODEL_INFO?.[PLAT], box = document.getElementById("mdate");
+  const when = m && (m.created || m.downloaded || m.exported);
+  if (!when) return;
+  const d = new Date(when), p = n => String(n).padStart(2, "0");
+  document.getElementById("mdateTxt").textContent = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+  box.classList.toggle("old", (Date.now() - d) / 864e5 > 14);
+  box.hidden = false;
+}
+async function modelB64() {
+  let loaded = false;
+  try { await loadScript(`model_${PLAT}.js`); loaded = true; } catch {}
+  try { showModelDate(); } catch {}  // lỗi hiển thị ngày không được làm hỏng việc mở model
+  if (window.MODELS?.[PLAT]) return window.MODELS[PLAT];
+  if (PLAT === "KM") {
+    try { await loadScript("model.js"); if (window.MODEL_GLB_B64) return window.MODEL_GLB_B64; } catch {}
+  }
+  // báo rõ nguyên nhân + thư mục trang đang mở để dễ kiểm tra
+  const dir = decodeURIComponent(location.pathname.replace(/[^/]*$/, "")).replace(/^\/([A-Za-z]:)/, "$1");
+  throw new Error(loaded
+    ? `Cannot read the ${PLAT_NAME} model: model_${PLAT}.js is damaged or not fully downloaded. Export the model again with the "Cap nhat model 3D" tool.`
+    : `Cannot open the ${PLAT_NAME} model: model_${PLAT}.js was not found next to this page.\n` +
+      `Page opened from: ${location.protocol === "file:" ? dir : location.origin + dir}\n` +
+      `Check that model_${PLAT}.js is in the same folder as PSB Manage.html, and open the page from that folder on your computer (not from email, Teams or OneDrive on the web).`);
+}
+let MODEL_C = [0, 0, 0];  // tâm model (toạ độ gốc) — three: x = X − cx, y = Z − cz, z = −(Y − cy)
+const loadingEl = document.getElementById("loading");
+loadingEl.textContent = `Loading 3D model – ${PLAT_NAME}…`;
+modelB64().then(b64ToBuf).then(buf => new GLTFLoader().parse(buf, "", gltf => {
+  const root = gltf.scene;
+  MODEL_C = gltf.parser.json.extras?.center || [0, 0, 0];  // export_glb.py dời model về tâm khung bao
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const [kind, id, a3] = (o.name || "").split("|");
+    if (kind === "SUP") {
+      const tag = id.toUpperCase();
+      const s = { tag, mesh: o, cat: catOf(tag), zone: areaOf(tag), type: tag.split("-")[0],
+                  area3d: (a3 || "").replace(/-SUP$/, "") || "Other" };
+      o.material = catMats[s.cat]; o.userData.sup = s; supports.push(s);
+    } else if (kind === "STR") {
+      o.material = strMat; o.renderOrder = 2; structures.push({ zone: id, mesh: o });
+    } else if (kind === "STP") {  // model cũ có dầm tách riêng (STP|mã|sàn): coi như kết cấu thường
+      o.material = strMat; o.renderOrder = 2; structures.push({ zone: a3, mesh: o });
+    } else if (kind === "PIP") {
+      const p = { line: id, sys: a3 || lineParts(id).sys || "-", mesh: o };
+      o.material = pipMat; o.renderOrder = 1; o.userData.pip = p; pipes.push(p);
+    } else {
+      o.material = otherMat; others.push(o);
+    }
+  });
+  scene.add(root);
+  loadingEl.remove();
+  setupSysColors();
+  // chế độ xem nhớ lại lần trước (?v=pip / ?v=sup cũng được); giàn chưa có piping thì chỉ có Support
+  const qv = new URLSearchParams(location.search).get("v");
+  state.view = pipes.length && (qv || localStorage.getItem("kmdd_view")) === "pip" ? "pip" : "sup";
+  buildUI(); setView(state.view, true); fit();
+  if (!GRIDS[PLAT]) gridOn = false;
+  document.getElementById("gridBtn").classList.toggle("on", gridOn);
+  setDark(localStorage.getItem("kmdd_dark") === "1");  // cũng vẽ lại trục nếu đang bật
+}, err => { loadingEl.textContent = "Failed to load model: " + err; }))
+.catch(e => { loadingEl.textContent = e.message; loadingEl.style.whiteSpace = "pre-line"; loadingEl.style.lineHeight = "1.6"; });
+document.getElementById("plat").querySelectorAll("button").forEach((b, i) => {
+  // đánh dấu giàn chưa có file model
+  const k = PLATFORMS[i].key; if (k === PLAT) return;
+  fetch(`model_${k}.js`, { method: "HEAD" }).then(r => { if (!r.ok) b.classList.add("miss"); }).catch(() => {});
+});
+
+function visibleBox(objs) {
+  const box = new THREE.Box3();
+  objs.forEach(o => { if (o.visible) box.expandByObject(o); });
+  return box;
+}
+let sceneR = 100;  // bán kính vùng đang xem, để đặt mặt cắt gần/xa của camera
+function fit(objs, dir) {
+  // mặc định canh theo support (vài vật thể piping/kết cấu trong model nằm rất xa sẽ làm khung nhìn quá rộng)
+  const list = objs || (supports.length ? supports.map(s => s.mesh) : [...structures.map(s => s.mesh), ...pipes.map(p => p.mesh), ...others]);
+  let box = visibleBox(list);
+  if (box.isEmpty()) box = visibleBox([...supports.map(s => s.mesh), ...structures.map(s => s.mesh)]);
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1);
+  dir = (dir || new THREE.Vector3(1, 0.7, 1)).clone().normalize();
+  camera.position.copy(c).addScaledVector(dir, r * 2.2);
+  sceneR = Math.max(sceneR, r);
+  camera.near = r / 500; camera.far = sceneR * 50; camera.updateProjectionMatrix();
+  controls.target.copy(c); controls.update();
+}
+// góc nhìn chuẩn (giống ViewCube Navisworks): giữ vùng đang xem, đổi hướng nhìn
+const VIEWS = { top: [0.001, 1, 0.001], front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], iso: [1, 0.7, 1] };
+function setView3d(name) {
+  flyTo(new THREE.Vector3(...VIEWS[name]));
+}
+
+// ---------- giao diện ----------
+// Thứ tự nút khu vực: hàng trên JK, SCD, CD — hàng dưới JD, WSP, MD
+const ZONE_ORDER = ["JK", "SCD", "CD", "JD", "WSP", "MD"];
+const ROW2_FROM = ZONE_ORDER.indexOf("JD");
+const zoneSort = (a, b) => {
+  const ia = ZONE_ORDER.findIndex(z => a.startsWith(z)), ib = ZONE_ORDER.findIndex(z => b.startsWith(z));
+  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+};
+// tạo nhóm nút lọc: elId = ô chứa, set = tập đang chọn, count = {giá trị: số lượng}
+function chipGroup(elId, set, count, unit, noBreak, colorOf) {
+  const el = document.getElementById(elId); el.innerHTML = "";
+  [...set].forEach(z => { if (!count[z]) set.delete(z); });
+  let broke = false;
+  Object.keys(count).sort(zoneSort).forEach(z => {
+    const idx = ZONE_ORDER.indexOf(z);
+    if (unit && !noBreak && !broke && el.children.length && (idx < 0 || idx >= ROW2_FROM)) {
+      broke = true; const br = document.createElement("span"); br.className = "br"; el.append(br);
+    }
+    const b = document.createElement("span"); b.className = "chip" + (set.has(z) ? " on" : "");
+    const sw = colorOf ? `<span class="sw" style="background:${colorOf(z)}"></span>` : "";
+    b.innerHTML = sw + (unit ? `${z} <small>${count[z]}</small>` : z);
+    b.title = (unit ? `${z}: ${count[z]} ${unit}` : z) + " — Ctrl + click to select several";
+    b.dataset.z = z;
+    // bấm thường: chỉ chọn mục này (bấm lại = bỏ chọn, hiện tất cả); Ctrl + bấm: chọn thêm / bớt nhiều mục
+    b.onclick = e => {
+      if (e.ctrlKey || e.metaKey) set.has(z) ? set.delete(z) : set.add(z);
+      else if (set.size === 1 && set.has(z)) set.clear();
+      else { set.clear(); set.add(z); }
+      el.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", set.has(c.dataset.z)));
+      SR.clear?.();   // chọn bộ lọc khác: bỏ chọn kết quả Search để bộ lọc có tác dụng
+      apply(true);
+    };
+    el.append(b);
+  });
+}
+function buildZones() {
+  const c1 = {}, c2 = {}, c3 = {};
+  supports.forEach(s => {
+    if (state.onlyList && s.cat === "none") return;
+    c1[s.zone] = (c1[s.zone] || 0) + 1; c2[s.area3d] = (c2[s.area3d] || 0) + 1;
+  });
+  structures.forEach(s => c3[s.zone] = (c3[s.zone] || 0) + 1);
+  chipGroup("zones", state.zones, c1, "supports");
+  chipGroup("strZones", state.strZones, c3, "");
+  const cp = {}; pipes.forEach(p => cp[p.sys] = (cp[p.sys] || 0) + 1);
+  chipGroup("pipSys", state.pipSys, cp, "lines", true, s => sysColor[s] || "#4f86c6");
+}
+// đổi chế độ xem Support / Piping: đổi khung bên trái, thanh trên cùng và cách tô màu 3D
+function setView(v, first) {
+  state.view = v = pipes.length ? v : "sup";
+  if (!first) localStorage.setItem("kmdd_view", v);
+  const pv = v === "pip";
+  document.getElementById("viewSeg").hidden = !pipes.length;
+  document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  document.getElementById("supGroup").hidden = pv;
+  document.getElementById("pipGroup").hidden = !pv;
+  document.getElementById("pipBgRow").hidden = pv || !pipes.length;
+  document.getElementById("supBgRow").hidden = !pv;
+  document.getElementById("prog").hidden = pv;
+  if (!first) select(null);
+  apply(!first);
+}
+function buildUI() {
+  buildZones();  document.querySelectorAll("#strMode button").forEach(b => b.onclick = () => {
+    state.strMode = b.dataset.m;
+    document.querySelectorAll("#strMode button").forEach(x => x.classList.toggle("on", x === b));
+    apply();
+  });
+  ["pipBg", "supBg", "supMode"].forEach(id => document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+    state[id] = b.dataset.m;
+    document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle("on", x === b));
+    apply();
+  }));
+  // công tắc: chọn 1 support thì ẩn các cây khác (bật) / các cây khác vẫn hiện đủ màu trạng thái (tắt)
+  {
+    const t = document.getElementById("selHide");
+    t.checked = state.selOthers === "hide";
+    t.onchange = () => {
+      state.selOthers = t.checked ? "hide" : "show";
+      localStorage.setItem("kmdd_selothers", state.selOthers);
+      if (selected) select(selected); else apply();
+    };
+  }
+  // thanh chỉnh độ đậm cho chế độ Faded (0 = trong suốt hẳn, 100 = đặc), nhớ trong trình duyệt
+  {
+    const LS_FADE = "kmdd_fade";
+    const lv = Object.assign({ str: 18, pip: 30, sup: 25 }, JSON.parse(localStorage.getItem(LS_FADE) || "{}"));
+    const setOp = (m, v) => {
+      const solid = v >= 100;
+      if (m.transparent === solid) m.needsUpdate = true;
+      m.opacity = v / 100; m.transparent = !solid; m.depthWrite = solid;
+    };
+    [["strMode", "strMode", "str", [strMat]], ["pipBg", "pipBg", "pip", [pipMat]], ["supBg", "supBg", "sup", [supFadeMat]], ["supMode", "supMode", "sup", [supFadeMat]]].forEach(([segId, sk, k, mats]) => {
+      const seg = document.getElementById(segId);
+      const row = document.createElement("div"); row.className = "fadeRow";
+      row.innerHTML = `<span class="fl">Opacity</span><input type="range" min="0" max="100" step="1"><b></b>`;
+      seg.after(row);
+      const inp = row.querySelector("input"), out = row.querySelector("b");
+      const set = v => { lv[k] = v; inp.value = v; out.textContent = v + "%"; inp.style.setProperty("--p", v + "%"); mats.forEach(m => setOp(m, v)); };
+      set(+lv[k]);
+      inp.oninput = () => set(+inp.value);
+      inp.onchange = () => localStorage.setItem(LS_FADE, JSON.stringify(lv));
+      const sync = () => row.hidden = state[sk] !== "fade";
+      seg.addEventListener("click", () => setTimeout(sync)); sync();
+    });
+  }
+  document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => {
+    if (b.dataset.v !== state.view) setView(b.dataset.v);
+  });
+  document.getElementById("q").oninput = e => { state.q = e.target.value.trim().toUpperCase(); apply(); };
+  document.getElementById("pq").oninput = e => { state.pq = e.target.value.trim().toUpperCase(); apply(); };
+  document.getElementById("fit").onclick = () => fit();
+  document.getElementById("reset").onclick = () => {
+    state.zones.clear(); state.zones3d.clear(); state.strZones.clear(); state.types.clear();
+    state.pipSys.clear(); state.pq = "";
+    state.cats.clear(); state.q = ""; state.onlyList = false;
+    document.getElementById("q").value = ""; document.getElementById("pq").value = ""; buildZones();
+    select(null); apply(true);
+  };
+  document.getElementById("infoClose").onclick = () => select(null);
+  // Esc: thoát chế độ chọn support / line (trừ khi đang gõ trong ô tìm kiếm có chữ)
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || (!selected && !selPipe && !srchOn())) return;
+    if ((e.target.id === "q" || e.target.id === "pq" || e.target.id === "srchBox") && e.target.value) return;
+    if (SR.clear()) apply();   // Esc cũng bỏ chọn kết quả Search (giữ góc nhìn)
+    select(null);
+  });
+  // mặc định thu gọn (chỉ hiện % tổng); bấm thanh tiêu đề để mở
+  document.getElementById("phead").onclick = () => {
+    const p = document.getElementById("prog"); p.classList.toggle("min");
+    document.getElementById("pmin").textContent = p.classList.contains("min") ? "▴" : "▾";
+  };
+
+  // tải file PMS
+  const drop = document.getElementById("drop"), inp = document.getElementById("pmsFile");
+  const load = async f => {
+    if (!f) return;
+    document.getElementById("pmsSrc").textContent = "reading " + f.name + "…";
+    try {
+      const rows = await readPmsFile(f);
+      const hit = rows.filter(r => supports.some(s => s.tag === r.tag.toUpperCase())).length;
+      usePms(rows, `${f.name} (${rows.length} rows, ${hit} matched in model)`, true);
+    } catch (e) {
+      document.getElementById("pmsSrc").textContent = pmsSource;
+      alert("Cannot read file: " + e.message);
+    }
+    inp.value = "";
+  };
+  inp.onchange = () => load(inp.files[0]);
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("drag"); }));
+  drop.addEventListener("drop", e => load(e.dataTransfer.files[0]));
+  document.getElementById("pmsSrc").textContent = pmsSource;
+  document.getElementById("pmsReset").onclick = e => {
+    e.preventDefault(); localStorage.removeItem(LS_PMS);
+    clearInterval(pmsTimer); pmsDir = null; idbDel(IDB_DIR).catch(() => {});
+    setHint("No PMS folder chosen.");
+    usePms(window.PMS_DATA || [], BUILTIN, false);
+  };
+  initDir();
+}
+
+const inZones = s => (!state.zones.size || state.zones.has(s.zone)) && (!state.zones3d.size || state.zones3d.has(s.area3d))
+  && (!state.types.size || state.types.has(s.type));
+const pipOn = p => (!state.pipSys.size || state.pipSys.has(p.sys)) && (!state.pq || p.line.includes(state.pq));
+// Search đang bật: mục tìm thấy hiện rõ, còn lại làm mờ (không ẩn) để vẫn thấy bối cảnh
+const srchOn = () => !!(state.foundSup || state.foundPip);
+const srchDim = x => srchOn() && !(state.foundSup?.has(x) || state.foundPip?.has(x));
+function supVisible(s, ignoreCats) {
+  if (!inZones(s)) return false;
+  if (!ignoreCats && state.cats.size && !state.cats.has(s.cat)) return false;
+  if (state.onlyList && s.cat === "none") return false;
+  if (state.q && !s.tag.includes(state.q)) return false;
+  return true;
+}
+
+function apply(refit) {
+  if (selected && !supVisible(selected)) select(null);  // đổi lọc làm support đang chọn bị loại thì bỏ chọn
+  showSupports();
+  // kết cấu: lọc theo cụm kết cấu riêng; chế độ Làm mờ / Hiện rõ / Ẩn
+  const strOn = z => !state.strZones.size || state.strZones.has(z);
+  const solid = state.strMode === "show";
+  structures.forEach(s => {
+    s.mesh.visible = state.strMode !== "hide" && strOn(s.zone);
+    s.mesh.material = solid ? strMatSolid : strMat;
+    s.mesh.renderOrder = solid ? 0 : 2;
+  });
+  if (gridOn) refreshGrid();
+  others.forEach(o => {
+    o.visible = state.strMode !== "hide" && !state.strZones.size;
+    o.material = solid ? strMatSolid : strMat; o.renderOrder = solid ? 0 : 2;
+  });
+  if (selPipe && !pipOn(selPipe)) select(null);
+  showPipes();
+  renderKpis(); renderList(); renderPipeList(); renderProgress();
+  if (refit) {
+    // xem Piping -> canh theo line đang hiện; xem Support -> canh theo support đang hiện (kết cấu khi không có gì khác)
+    // (chưa lọc piping thì canh theo vùng giàn: vài line trong model nằm lệch rất xa)
+    const pv = state.view === "pip", pipFilter = state.pipSys.size || state.pq;
+    const sup = (pv ? supports : supports.filter(s => s.mesh.visible && supVisible(s))).map(s => s.mesh);   // không tính cây mờ ngoài nhóm lọc
+    const pip = pv && pipFilter ? pipes.filter(p => p.mesh.visible).map(p => p.mesh) : [];
+    const tgt = pip.length ? pip : sup.length ? sup : structures.filter(s => s.mesh.visible).map(s => s.mesh);
+    fit(tgt);
+  }
+}
+// piping: xem Piping = màu theo hệ, lọc theo hệ / tìm line, line đang chọn tô cam (các line khác mờ);
+//         xem Support = piping chỉ là nền (Faded / Solid / Hidden)
+function showPipes() {
+  const pv = state.view === "pip";
+  pipes.forEach(p => {
+    const sel = p === selPipe;
+    let vis, mat;
+    if (pv) { vis = sel || pipOn(p); mat = sel ? pipSelMat : selPipe || srchDim(p) ? pipMat : (sysMats[p.sys] || pipMatSolid); }
+    else if (sel) { vis = true; mat = pipSelMat; }
+    else if (state.foundPip?.has(p)) { vis = true; mat = sysMats[p.sys] || pipMatSolid; }  // line tìm được: hiện rõ cả khi xem Support
+    else { vis = state.pipBg !== "hide"; mat = state.pipBg === "status" && !srchOn() ? (sysMats[p.sys] || pipMatSolid) : pipMat; }
+    p.mesh.visible = vis; p.mesh.material = mat; p.mesh.renderOrder = mat.transparent ? 1 : 0;
+  });
+}
+
+function renderPipeList() {
+  if (!pipes.length) return;
+  const ul = document.getElementById("plist"); ul.innerHTML = "";
+  const vis = pipes.filter(pipOn).sort((a, b) => a.sys.localeCompare(b.sys) || lineParts(a.line).no.localeCompare(lineParts(b.line).no) || a.line.localeCompare(b.line));
+  document.getElementById("plistInfo").textContent = `${vis.length} of ${pipes.length} lines`;
+  vis.slice(0, 400).forEach(p => {
+    const li = document.createElement("li"); if (selPipe === p) li.className = "sel";
+    li.innerHTML = `<span class="pipebar" style="background:${sysColor[p.sys] || "#4f86c6"}"></span><span>${p.line}</span><span class="st">${p.sys}</span>`;
+    li.onclick = () => selectPipe(p, true);
+    ul.append(li);
+  });
+}
+
+function renderKpis() {
+  const el = document.getElementById("kpis"); el.innerHTML = "";
+  if (state.view === "pip") {  // thanh trên khi xem Piping: số line / hệ đang hiện
+    const vis = pipes.filter(pipOn), nSys = new Set(vis.map(p => p.sys)).size;
+    const box = (label, n) => `<div class="kpi static"><span class="dot" style="background:#4f86c6"></span><b>${n}</b><span class="lab">${label}</span></div>`;
+    el.innerHTML = box("Lines shown", `${vis.length} / ${pipes.length}`) + box("Systems", nSys) +
+      (selPipe ? box("Selected", selPipe.line) : "");
+    return;
+  }
+  const base = supports.filter(s => inZones(s) && (!state.onlyList || s.cat !== "none"));
+  // ô "No PMS data" đứng đầu, trước "Not fabricated"
+  [...CATS.filter(c => c.key === "none"), ...CATS.filter(c => c.key !== "none")].forEach(c => {
+    if (state.onlyList && c.key === "none") return;
+    const n = base.filter(s => s.cat === c.key).length;
+    const d = document.createElement("div");
+    d.className = "kpi" + (state.cats.has(c.key) ? " on" : state.cats.size ? " off" : "");
+    d.title = `${c.label}: ${n} — click: show only this group (click again to clear) · Ctrl + click: select several groups`;
+    d.style.setProperty("--kc", c.color);
+    // nhãn ngắn cho ô gọn; tên đầy đủ ở tooltip
+    const short = { "Not yet fabricated": "Not fabricated", "Fit-up completed": "Fit-up", "Welding completed": "Welding",
+      "Sent to painting WS": "Sent to painting", "Released from painting WS": "Painted", "Site fit-up completed": "Site fit-up",
+      "Site welding completed": "Site welding", "PMS not updated": "No PMS data" }[c.label] || c.label;
+    d.innerHTML = `<span class="dot" style="background:${c.color}"></span><b>${n}</b><span class="lab">${short}</span>`;
+    // bấm thường: chỉ chọn nhóm này (bấm lại = bỏ chọn); Ctrl + bấm: chọn thêm / bớt nhiều nhóm
+    d.onclick = e => {
+      const k = c.key, s = state.cats;
+      if (e.ctrlKey || e.metaKey) s.has(k) ? s.delete(k) : s.add(k);
+      else if (s.size === 1 && s.has(k)) s.clear();
+      else { s.clear(); s.add(k); }
+      SR.clear?.();   // chọn nhóm trạng thái: bỏ chọn kết quả Search để bộ lọc có tác dụng
+      apply(true);    // zoom tới các support của nhóm vừa chọn (như chip khu vực)
+    };
+    el.append(d);
+  });
+}
+
+// Tiến độ lũy kế: support đã đạt ÍT NHẤT tới bước đó (theo khu vực đang chọn, mọi support trong model)
+function stageOf(s) {
+  const n = parseInt(String(pms.get(s.tag)?.status || ""));
+  return isNaN(n) ? 0 : n;
+}
+function renderProgress() {
+  const base = supports.filter(inZones);
+  const total = base.length, stages = base.map(stageOf);
+  const kgOf = s => parseFloat(pms.get(s.tag)?.w) || 0;
+  const pct = n => total ? (100 * n / total) : 0;
+  const zoneTxt = state.zones.size ? [...state.zones].sort(zoneSort).join(", ") : "All areas";
+  document.getElementById("pscope").textContent = `${zoneTxt} · ${total} supports`;
+  document.getElementById("pmini").textContent = `${(total ? 100 * stages.reduce((a, b) => a + b, 0) / (7 * total) : 0).toFixed(1)}%`;
+  const overall = total ? 100 * stages.reduce((a, b) => a + b, 0) / (7 * total) : 0;
+  const notIn = base.filter(s => s.cat === "none").length;
+  const rows = CATS.filter(c => c.codes && c.key !== "nyf").map(c => {
+    const min = +c.codes[0];
+    const hit = base.filter((s, i) => stages[i] >= min);
+    const kg = hit.reduce((a, s) => a + kgOf(s), 0);
+    return `<div class="prow" title="${hit.length} of ${total} supports · ${Math.round(kg).toLocaleString("en-US")} kg">
+      <span>${c.label}</span>
+      <div class="pbar"><i style="width:${pct(hit.length).toFixed(1)}%;background:${c.color}"></i></div>
+      <span class="pv"><b>${pct(hit.length).toFixed(0)}%</b> · ${hit.length}</span></div>`;
+  }).join("");
+  document.getElementById("pbody").innerHTML =
+    `<div class="pall"><span class="big">${overall.toFixed(1)}%</span><span>overall<br>(average of 7 steps)</span></div>` +
+    rows +
+    `<div class="pnote">Each bar = supports that reached at least that step. ${notIn} supports not in PMS yet count as 0%.</div>`;
+}
+
+function renderList() {
+  const ul = document.getElementById("list"); ul.innerHTML = "";
+  const vis = supports.filter(s => supVisible(s)).sort((a, b) => a.tag.localeCompare(b.tag));
+  document.getElementById("listInfo").textContent = `${vis.length} supports shown`;
+  vis.slice(0, 400).forEach(s => {
+    const li = document.createElement("li"); if (selected === s) li.className = "sel";
+    const st = statusEn(pms.get(s.tag)?.status) || "—";
+    li.innerHTML = `<span class="dot" style="background:${CAT[s.cat].color}"></span><span>${s.tag}</span><span class="st">${st}</span>`;
+    li.onclick = () => select(s, true);
+    ul.append(li);
+  });
+}
+
+// ---------- Search nhiều tag: mỗi dòng 1 tag / số line (tìm trong tag support và số line, không tìm theo tên) ----------
+const SR = { rows: [], page: 0, per: 12 };
+{
+  const box = document.getElementById("srchBox"), $ = id => document.getElementById(id);
+  localStorage.removeItem("kmdd_search");   // không nhớ chữ Search giữa các lần mở trang
+  const norm = v => String(v || "").toUpperCase().replace(/\s+/g, "");
+  function run() {
+    const keys = [...new Set(box.value.split(/\r?\n/).map(norm).filter(Boolean))];
+    if (!keys.length) { stop(); return; }
+    const fs = new Set(), fp = new Set(), rows = [], miss = [];
+    keys.forEach(k => {
+      let hit = false;
+      supports.forEach(s => {
+        if (!norm(s.tag).includes(k)) return;   // chỉ tìm theo tag (không tìm trong tên PMS)
+        hit = true; if (!fs.has(s)) { fs.add(s); rows.push({ s }); }
+      });
+      pipes.forEach(p => {
+        if (!norm(p.line).includes(k)) return;
+        hit = true; if (!fp.has(p)) { fp.add(p); rows.push({ p }); }
+      });
+      if (!hit) miss.push(k);
+    });
+    miss.forEach(k => rows.push({ miss: k }));
+    // 3D chỉ còn đúng những gì tìm thấy (support + line); kết cấu giữ nguyên làm nền
+    state.foundSup = fs; state.foundPip = fp;
+    SR.rows = rows; SR.page = 0;
+    $("srchSum").innerHTML = `<b>${fs.size + fp.size}</b> found` + (fs.size && fp.size ? ` (${fs.size} supports, ${fp.size} lines)` : "") +
+      (miss.length ? ` · <span class="miss">${miss.length} not found</span>` : "");
+    select(null); apply(); draw();
+    const objs = [...fs, ...fp].map(x => x.mesh);
+    if (objs.length) fit(objs);
+  }
+  function stop() {
+    state.foundSup = state.foundPip = null; SR.rows = [];
+    $("srchSum").textContent = ""; $("srchRes").hidden = true; apply(true);
+  }
+  // bỏ chọn kết quả Search trên 3D mà không đổi góc nhìn (bấm ra cây khác / chỗ trống, Esc);
+  // ô Search và bảng kết quả vẫn giữ nguyên (bấm 1 dòng trong bảng để chọn lại cây đó, Stop để xoá bảng)
+  SR.clear = () => {
+    if (!srchOn()) return false;
+    state.foundSup = state.foundPip = null;
+    return true;
+  };
+  function draw() {
+    const n = SR.rows.length, pages = Math.max(1, Math.ceil(n / SR.per));
+    SR.page = Math.min(SR.page, pages - 1);
+    $("srchRes").hidden = !n;
+    $("srchPage").textContent = n ? `${SR.page + 1} / ${pages}` : "- / -";
+    $("srchPrev").disabled = SR.page <= 0; $("srchNext").disabled = SR.page >= pages - 1;
+    const tb = $("srchRows"); tb.innerHTML = "";
+    SR.rows.slice(SR.page * SR.per, (SR.page + 1) * SR.per).forEach((r, i) => {
+      const tr = document.createElement("tr"), no = SR.page * SR.per + i + 1;
+      const td = (t, cls) => { const c = document.createElement("td"); c.textContent = t; if (cls) c.className = cls; c.title = t; tr.append(c); return c; };
+      td(no);
+      if (r.miss) { td(r.miss, "nf"); td("not found", "nf"); }
+      else if (r.s) {
+        const rec = pms.get(r.s.tag);
+        td(r.s.tag);
+        const st = td(statusEn(rec?.status) || CAT[r.s.cat].label);
+        st.insertAdjacentHTML("afterbegin", `<span class="dot" style="background:${CAT[r.s.cat].color}"></span>`);
+        if (selected === r.s) tr.className = "sel";
+        tr.onclick = () => { select(r.s, true); draw(); };
+      } else {
+        td(r.p.line); td(`Piping line (${r.p.sys})`);
+        if (selPipe === r.p) tr.className = "sel";
+        tr.onclick = () => { selectPipe(r.p, true); draw(); };
+      }
+      tb.append(tr);
+    });
+  }
+  $("srchGo").onclick = run;
+  $("srchStop").onclick = stop;
+  $("srchClear").onclick = () => { box.value = ""; box.focus(); };
+  $("srchPrev").onclick = () => { SR.page--; draw(); };
+  $("srchNext").onclick = () => { SR.page++; draw(); };
+  box.addEventListener("keydown", e => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); run(); } });
+  // mặc định thu gọn; bấm tiêu đề / mũi tên để mở
+  $("srchHide").onclick = () => {
+    const b = $("srchBody"); b.hidden = !b.hidden;
+    $("srchHide").classList.toggle("open", !b.hidden);
+    if (!b.hidden) box.focus();
+  };
+}
+
+// Khi chọn 1 support: ẩn các support khác, chỉ giữ support đó (giữ màu trạng thái) + kết cấu.
+// Khi chọn 1 line: chỉ giữ các support của line đó (theo cột MainPipingLine trong PMS); không có thì giữ tất cả.
+// Xem Piping: support là nền (Faded / Status / Hidden); support đang chọn hoặc thuộc line đang chọn luôn hiện màu trạng thái.
+function showSupports() {
+  const pv = state.view === "pip";
+  const onLine = x => !selPipe || !lineSups?.size || lineSups.has(x);
+  supports.forEach(x => {
+    if (pv) {
+      const own = isSel(x) || (selPipe && lineSups?.has(x));
+      x.mesh.visible = own || (state.supBg !== "hide" && onLine(x));
+      x.mesh.material = isSel(x) ? selMat : own || (state.supBg === "status" && !srchOn()) ? catMats[x.cat] : state.supBg === "show" ? supSolidMat : supFadeMat;
+    } else {
+      // nút Support: Faded / Status / Hidden (support đang chọn và kết quả Search luôn hiện rõ)
+      // khi đang chọn 1 support: công tắc tắt (mặc định) = các cây khác giữ nguyên màu trạng thái, bật = chỉ còn cây đang chọn
+      const keep = isSel(x);
+      const hideOther = selected && !keep && state.selOthers === "hide";
+      // lọc theo ô trạng thái (Fit-up, Painted…): công tắc bật = ẩn cây ngoài nhóm; tắt = vẫn hiện nhưng mờ (theo thanh Opacity)
+      const catOut = !keep && !supVisible(x) && supVisible(x, true) && state.selOthers !== "hide";
+      x.mesh.visible = (supVisible(x) || keep || catOut) && !hideOther && onLine(x) && (state.supMode !== "hide" || keep);
+      // cây đang chọn / nhóm chọn / kết quả Search: xanh chọn; Status: các cây khác đủ màu trạng thái; Faded: các cây khác mờ
+      x.mesh.material = keep ? selMat : state.supMode === "fade" ? supFadeMat : catOut ? catFadeMats[x.cat] : catMats[x.cat];
+    }
+    x.mesh.renderOrder = x.mesh.material.transparent ? 2 : 0;
+  });
+}
+function clearPipe() {
+  if (!selPipe) return;
+  selPipe = null; lineSups = null;
+  showPipes();
+}
+function selectPipe(p, zoom) {
+  if (selected) { selected.mesh.material = catMats[selected.cat]; selected = null; }
+  clearPipe();
+  if (!p) { select(null); return; }
+  selPipe = p; lineSups = supportsOfLine(p.line);
+  showPipes(); showSupports(); renderKpis();
+  const lp = lineParts(p.line);
+  document.getElementById("infoTitle").innerHTML = `<span class="pipebar" style="background:${sysColor[p.sys] || "#ff7a00"}"></span>${p.line}`;
+  document.getElementById("infoTable").innerHTML = [
+    ["Type", "Piping line"], ["System", p.sys], ["Size", lp.size], ["Line no.", lp.no], ["Spec", lp.spec],
+    ["Supports on line", lineSups.size ? `${lineSups.size} (from PMS)` : "none found in PMS"],
+  ].filter(([, v]) => v !== "" && v != null).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  const sb = document.getElementById("infoSups");
+  sb.hidden = !lineSups.size; sb.innerHTML = "";
+  [...lineSups].sort((a, b) => a.tag.localeCompare(b.tag)).forEach(s => {
+    const d = document.createElement("div");
+    d.innerHTML = `<span class="dot" style="background:${CAT[s.cat].color}"></span>${s.tag}<span style="margin-left:auto;color:var(--muted)">${statusEn(pms.get(s.tag)?.status) || "—"}</span>`;
+    d.onclick = () => select(s, true);
+    sb.append(d);
+  });
+  document.getElementById("infoHint").textContent = lineSups.size
+    ? "Only supports on this line are shown — press Esc, click ✕ or empty space to show all."
+    : "Press Esc, click ✕ or empty space to clear.";
+  showInfo();
+  if (zoom) fit([p.mesh]);
+  renderList(); renderPipeList();
+}
+function select(s, zoom, keepMulti) {
+  if (selected) selected.mesh.material = catMats[selected.cat];
+  clearPipe();
+  if (!keepMulti || !s) multiSel.clear();   // bấm thường = chọn lại từ đầu; Ctrl + bấm giữ nhóm đang chọn
+  selected = s;
+  showSupports();
+  const box = document.getElementById("info");
+  document.getElementById("infoSups").hidden = true;
+  document.getElementById("infoHint").textContent = multiSel.size > 1
+    ? `${multiSel.size} supports selected (blue) · Ctrl + click to add / remove · Esc to clear.`
+    : state.view === "pip"
+    ? "Press Esc, click ✕ or empty space to clear."
+    : state.selOthers !== "hide" ? "Press Esc, click ✕ or empty space to clear."
+    : "Other supports are hidden — press Esc, click ✕ or empty space to show all.";
+  renderKpis();
+  if (!s) { box.style.display = "none"; renderList(); renderPipeList(); return; }
+  s.mesh.material = selMat;  // đổi màu để biết cây nào đang chọn (bảng thông tin vẫn ghi màu / trạng thái thật)
+  const r = pms.get(s.tag);
+  document.getElementById("infoTitle").innerHTML = `<span class="dot" style="background:${CAT[s.cat].color}"></span>${s.tag}`;
+  const rows = r ? [
+    ["Category", CAT[s.cat].label], ["Status", statusEn(r.status)], ["Name", r.name], ["Deck", r.deck],
+    ["Weight (kg)", r.w], ["Cutting", r.cut], ["Fit-up", r.fit], ["Welding", r.weld],
+    ["Sent to painting", r.paint], ["Painting completed", r.painted], ["Site fit-up", r.sfit], ["Site welding", r.sweld], ["Line", r.line],
+  ] : [["Category", CAT[s.cat].label], ["Note", "Not in the PMS file yet"]];
+  document.getElementById("infoTable").innerHTML = rows.filter(([, v]) => v !== "" && v != null)
+    .map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  showInfo();
+  if (zoom) fit([s.mesh]);
+  renderList();
+}
+
+// ---------- bấm / rê chuột ----------
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip");
+function pick(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  // cả 2 chế độ xem: rê / bấm được mọi support và line đang hiện (kể cả đang mờ làm nền)
+  const objs = [...supports, ...pipes].filter(x => x.mesh.visible).map(x => x.mesh);
+  const hit = ray.intersectObjects(objs, false).find(inClip);
+  return hit ? (hit.object.userData.sup || hit.object.userData.pip) : null;
+}
+let down = null;
+renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY, e.button]);
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!down || down[2] !== 0 || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  if (meas.on) { measClick(e); return; }
+  const h = pick(e);
+  // Ctrl + bấm support: thêm / bớt cây đó trong nhóm chọn (cả nhóm tô xanh chọn)
+  if ((e.ctrlKey || e.metaKey) && h && !h.line) {
+    if (selected) multiSel.add(selected);
+    if (multiSel.has(h)) { multiSel.delete(h); select(multiSel.size ? [...multiSel].pop() : null, false, true); }
+    else { multiSel.add(h); select(h, false, true); }
+    return;
+  }
+  // bấm thường (không Ctrl): kết quả Search không còn được chọn nữa, chỉ chọn cây vừa bấm (hoặc bỏ chọn hết nếu bấm chỗ trống)
+  if (SR.clear()) apply();
+  if (h && h.line) selectPipe(h); else select(h);
+});
+// điểm trúng trên mọi vật thể đang hiện (để focus / đặt tâm xoay)
+function hitPoint(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const objs = [...supports, ...pipes, ...structures].map(x => x.mesh).concat(others).filter(o => o.visible);
+  const h = ray.intersectObjects(objs, false).find(inClip);
+  return h ? h.point : null;
+}
+
+// ---------- Bảng thông tin: bật / tắt (nút + phím I), kéo di chuyển được, nhớ vị trí ----------
+let infoOn = localStorage.getItem("kmdd_info") !== "0";
+function showInfo() {
+  const box = document.getElementById("info");
+  box.style.display = infoOn && (selected || selPipe) ? "block" : "none";
+}
+function setInfoOn(v) {
+  infoOn = v; localStorage.setItem("kmdd_info", v ? "1" : "0");
+  document.getElementById("infoBtn").classList.toggle("on", v);
+  showInfo();
+}
+document.getElementById("infoBtn").classList.toggle("on", infoOn);
+document.getElementById("infoBtn").onclick = () => setInfoOn(!infoOn);
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  if (e.key.toLowerCase() === "i") setInfoOn(!infoOn);
+});
+{
+  const box = document.getElementById("info"), grip = document.getElementById("infoDrag");
+  const place = (x, y) => {  // giữ bảng trong khung 3D
+    const W = view.clientWidth, H = view.clientHeight;
+    x = Math.max(4, Math.min(x, W - box.offsetWidth - 4)); y = Math.max(4, Math.min(y, H - 40));
+    box.style.left = x + "px"; box.style.top = y + "px"; box.style.right = "auto";
+    return [x, y];
+  };
+  const saved = JSON.parse(localStorage.getItem("kmdd_infopos") || "null");
+  if (saved) requestAnimationFrame(() => place(...saved));
+  let st = null;
+  grip.addEventListener("pointerdown", e => {
+    const r = box.getBoundingClientRect(), v = view.getBoundingClientRect();
+    st = { dx: e.clientX - r.left, dy: e.clientY - r.top, vx: v.left, vy: v.top };
+    grip.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  grip.addEventListener("pointermove", e => {
+    if (!st) return;
+    const p = place(e.clientX - st.vx - st.dx, e.clientY - st.vy - st.dy);
+    localStorage.setItem("kmdd_infopos", JSON.stringify(p));
+  });
+  grip.addEventListener("pointerup", () => st = null);
+  grip.addEventListener("dblclick", () => {  // về vị trí mặc định
+    localStorage.removeItem("kmdd_infopos"); box.style.left = ""; box.style.top = ""; box.style.right = "";
+  });
+}
+
+// ---------- Section box: cắt model, chỉ giữ vùng quanh line / support đang chọn ----------
+const clip = { box: null, margin: 0, objs: null, label: "", adj: [0, 0, 0, 0, 0, 0], raw: null, rawFor: null };
+const clipHelper = new THREE.Box3Helper(new THREE.Box3(), 0x1f6feb);
+clipHelper.visible = false; scene.add(clipHelper);
+let clipFrame = localStorage.getItem("kmdd_clipframe") !== "0";   // hiện khung xanh của hộp (tắt khung vẫn giữ cắt)
+function inClip(h) { return !clip.box || clip.box.containsPoint(h.point); }  // bấm xuyên qua phần đã bị cắt
+// cắt theo thứ đang chọn: 1 line / 1 support; không chọn gì thì theo nhóm đang lọc
+// (trạng thái như "Sent to painting", khu vực, hệ piping, tìm line, kết quả Search)
+function clipTarget() {
+  if (selPipe) return { objs: [selPipe.mesh], label: selPipe.line };
+  if (multiSel.size > 1) return { objs: [...multiSel].map(s => s.mesh), label: `${multiSel.size} selected` };
+  if (selected) return { objs: [selected.mesh], label: selected.tag };
+  const pv = state.view === "pip";
+  const supF = state.cats.size || state.zones.size || state.q || state.foundSup;
+  const pipF = state.pipSys.size || state.pq || state.foundPip;
+  const srch = srchOn();
+  const sups = supports.filter(s => s.mesh.visible && (pv || srch ? state.foundSup?.has(s) : supF && supVisible(s)));
+  const pips = pipes.filter(p => p.mesh.visible && (srch ? state.foundPip?.has(p) : pv && pipF && pipOn(p)));
+  if (!sups.length && !pips.length) return null;
+  const what = [];
+  if (state.foundSup || state.foundPip) what.push("Search");
+  if (state.cats.size && !pv) what.push([...state.cats].map(k => CAT[k].label).join(", "));
+  if (state.zones.size && !pv) what.push([...state.zones].join(", "));
+  if (state.pipSys.size && pv) what.push([...state.pipSys].join(", "));
+  if (state.pq && pv) what.push(`"${state.pq}"`);
+  const cnt = [sups.length && `${sups.length} support${sups.length > 1 ? "s" : ""}`, pips.length && `${pips.length} line${pips.length > 1 ? "s" : ""}`].filter(Boolean).join(" + ");
+  return { objs: [...sups, ...pips].map(x => x.mesh), label: `${what.join(" · ")} · ${cnt}` };
+}
+function applyClip(refit) {
+  const chip = document.getElementById("clipChip"), btn = document.getElementById("clipBtn");
+  btn.classList.toggle("on", !!clip.objs);
+  if (!clip.objs) {
+    clip.box = null; renderer.clippingPlanes = []; clipHelper.visible = false; chip.hidden = true; return;
+  }
+  if (clip.rawFor !== clip.objs) {  // hộp bao gốc chỉ tính lại khi đổi đối tượng
+    clip.raw = new THREE.Box3(); clip.objs.forEach(o => clip.raw.expandByObject(o)); clip.rawFor = clip.objs;
+  }
+  const b = clip.raw.clone().expandByScalar(clip.margin), a = clip.adj;
+  // cộng phần đã kéo tay từng mặt: [xmin, xmax, ymin, ymax, zmin, zmax]
+  ["x", "y", "z"].forEach((k, i) => {
+    b.min[k] += a[i * 2]; b.max[k] += a[i * 2 + 1];
+    if (b.max[k] - b.min[k] < 0.1) b.max[k] = b.min[k] + 0.1;
+  });
+  clip.box = b;
+  // 6 mặt phẳng: giữ phần bên trong hộp (nới 2 cm để khung xanh không bị cắt mất)
+  const e = b.clone().expandByScalar(0.02), V = THREE.Vector3;
+  renderer.clippingPlanes = [
+    new THREE.Plane(new V(1, 0, 0), -e.min.x), new THREE.Plane(new V(-1, 0, 0), e.max.x),
+    new THREE.Plane(new V(0, 1, 0), -e.min.y), new THREE.Plane(new V(0, -1, 0), e.max.y),
+    new THREE.Plane(new V(0, 0, 1), -e.min.z), new THREE.Plane(new V(0, 0, -1), e.max.z),
+  ];
+  clipHelper.box.copy(b); clipHelper.visible = clipFrame;
+  document.getElementById("clipLabel").textContent = clip.label;
+  document.getElementById("clipMargin").textContent = clip.margin.toFixed(1) + " m";
+  chip.hidden = false;
+  if (refit) fit(clip.objs);
+}
+function toggleClip() {
+  if (clip.objs) { clip.objs = null; applyClip(); return; }
+  const t = clipTarget();
+  if (!t) { flashHint("Select a support / line, or filter a group (status, area, piping system, Search) first, then press Section box (B)."); return; }
+  Object.assign(clip, t, { adj: [0, 0, 0, 0, 0, 0], margin: 0 }); setClipMode(null); applyClip(true);   // mỗi lần bật hộp: lề 0, chưa hiện mũi tên
+}
+function flashHint(msg) {
+  const h = document.getElementById("clipHint"); h.textContent = msg; h.hidden = false;
+  clearTimeout(flashHint.t); flashHint.t = setTimeout(() => h.hidden = true, 3000);
+}
+document.getElementById("clipBtn").onclick = toggleClip;
+document.getElementById("clipOff").onclick = () => { clip.objs = null; applyClip(); };
+document.getElementById("clipMinus").onclick = () => { clip.margin = Math.max(0, +(clip.margin - 0.5).toFixed(1)); applyClip(); };
+document.getElementById("clipPlus").onclick = () => { clip.margin = +(clip.margin + 0.5).toFixed(1); applyClip(); };
+document.getElementById("clipFollow").onclick = () => {  // đổi hộp sang line / support đang chọn
+  const t = clipTarget(); if (t) { Object.assign(clip, t, { adj: [0, 0, 0, 0, 0, 0] }); applyClip(true); }
+  else flashHint("Select a support / line or filter another group first.");
+};
+// nút lên / xuống: dời cả hộp theo chiều cao 0.5 m
+const clipShift = d => { clip.adj[2] += d; clip.adj[3] += d; applyClip(); };
+// trái / phải / xa / gần theo hướng đang nhìn: lấy hướng ngang của camera, bám vào trục X hoặc Y gần nhất
+function clipMoveScreen(right, fwd) {
+  if (!clip.box) return;
+  const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0;
+  if (f.lengthSq() < 1e-6) f.set(0, 1, 0).applyQuaternion(camera.quaternion).setY(0);  // nhìn thẳng từ trên xuống: "xa" = phía trên màn hình
+  f.normalize();
+  const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0));
+  const v = r.multiplyScalar(right).add(f.multiplyScalar(fwd));
+  const k = Math.abs(v.x) >= Math.abs(v.z) ? "x" : "z", i = k === "x" ? 0 : 4, d = Math.sign(v[k]) * 0.5;
+  clip.adj[i] += d; clip.adj[i + 1] += d; applyClip();
+}
+// phím mũi tên khi đang bật Section box: ← → trái phải, ↑ ↓ lên xuống, Shift + ↑ ↓ xa / gần
+addEventListener("keydown", e => {
+  if (!clip.box || e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const k = e.key;
+  if (k === "ArrowLeft") clipMoveScreen(-1, 0);
+  else if (k === "ArrowRight") clipMoveScreen(1, 0);
+  else if (k === "ArrowUp") e.shiftKey ? clipMoveScreen(0, 1) : clipShift(0.5);
+  else if (k === "ArrowDown") e.shiftKey ? clipMoveScreen(0, -1) : clipShift(-0.5);
+  else return;
+  e.preventDefault();
+});
+
+// ---- tay kéo trên 6 mặt hộp (như Navisworks): kéo = dời mặt đó; Shift + kéo = dời cả hộp theo trục đó ----
+// màu theo trục model: X đỏ, Y xanh lá, Z (cao) xanh dương; three: x = X, z = −Y, y = Z
+const clipLayer = document.createElement("div"); clipLayer.id = "clipLayer";
+document.getElementById("measLayer").after(clipLayer);
+const CH_AX = { x: ["#e5322d", "X"], y: ["#1f4bff", "Z"], z: ["#17a34a", "Y"] };
+const clipVal = document.createElement("div"); clipVal.className = "cv"; clipVal.hidden = true; clipLayer.append(clipVal);
+const clipHandles = [];
+["x", "y", "z"].forEach((k, ai) => [0, 1].forEach(side => {
+  const el = document.createElement("div"); el.className = "ch"; el.hidden = true;
+  el.style.setProperty("--ac", CH_AX[k][0]);
+  el.title = `Face ${CH_AX[k][1]}${side ? "+" : "−"} — drag: move this face · Shift + drag: move the whole box`;
+  clipLayer.append(el);
+  const h = { el, k, idx: ai * 2 + side, side, p: new THREE.Vector3() };
+  clipHandles.push(h);
+  let st = null;
+  el.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || !clip.box) return;
+    e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId);
+    // số pixel trên màn hình ứng với 1 m dọc theo trục này
+    const a = toScr(h.p), dir = new THREE.Vector3(); dir[k] = 1;
+    const b = toScr(h.p.clone().add(dir));
+    st = { x: e.clientX, y: e.clientY, adj: clip.adj.slice(), d: [b[0] - a[0], b[1] - a[1]] };
+    controls.enabled = false; el.classList.add("drag");
+  });
+  el.addEventListener("pointermove", e => {
+    if (!st) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y, [ux, uy] = st.d, L2 = ux * ux + uy * uy;
+    // trục gần như hướng thẳng vào camera: dùng kéo lên / xuống thay thế
+    let m = L2 > 4 ? (dx * ux + dy * uy) / L2 : -dy / 40;
+    m = Math.round(m / 0.05) * 0.05;
+    const a = st.adj.slice(), i0 = h.idx - side;
+    if (e.shiftKey) { a[i0] += m; a[i0 + 1] += m; } else a[h.idx] += m;
+    clip.adj = a; applyClip();
+    clipVal.hidden = false;
+    clipVal.textContent = (e.shiftKey ? `Move box ${CH_AX[k][1]} ` : `Face ${CH_AX[k][1]}${side ? "+" : "−"} `) + (m >= 0 ? "+" : "") + m.toFixed(2) + " m";
+  });
+  const end = () => { if (!st) return; st = null; controls.enabled = true; el.classList.remove("drag"); clipVal.hidden = true; };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}));
+// ---- bộ mũi tên 3D cho Section box (như Navisworks) ----
+// Dời: 3 mũi tên X đỏ / Y xanh lá / Z xanh dương + 3 ô mặt phẳng ở giữa hộp -> kéo để dời cả hộp
+// Co giãn: 6 mũi tên ở tâm 6 mặt hộp, chĩa ra ngoài -> kéo để đẩy / kéo mặt đó (to / nhỏ hộp)
+const gizScene = new THREE.Scene();
+const GZC = { x: 0xe5322d, y: 0x1f4bff, z: 0x17a34a };               // three y = Z model (xanh dương), three z = −Y model (xanh lá)
+const GZN = { x: "X", y: "Z", z: "Y" };
+const HOVER_C = 0xffd400;
+const gizMove = new THREE.Group(), gizSize = new THREE.Group();
+gizScene.add(gizMove, gizSize);
+const gizPick = [];
+const gmat = c => new THREE.MeshBasicMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
+function makeArrow(color, cube) {   // mũi tên dài 1, hướng +Y (cube: đầu khối vuông cho Scale, như Navisworks)
+  const g = new THREE.Group(), m = gmat(color);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, cube ? 0.8 : 0.7, 12), m); shaft.position.y = cube ? 0.4 : 0.35;
+  const head = cube ? new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), m) : new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 18), m);
+  head.position.y = cube ? 0.89 : 0.84;
+  // vùng bấm to hơn mũi tên thật cho dễ trúng
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.5;
+  g.add(shaft, head, hit); g.userData.mat = m; g.userData.color = color;
+  return g;
+}
+const UP = new THREE.Vector3(0, 1, 0);
+const axDir = k => { const v = new THREE.Vector3(); v[k] = 1; return v; };
+// 2 bộ trục giống nhau ở giữa hộp: Move (đầu nhọn) dời hộp, Scale (đầu vuông) kéo to / nhỏ hộp theo trục
+// mũi tên: model Y dương = three −z
+const sgnDir = k => k === "z" ? new THREE.Vector3(0, 0, -1) : axDir(k);
+const buildGiz = (grp, scale) => {
+[["x", axDir("x")], ["y", axDir("y")], ["z", new THREE.Vector3(0, 0, -1)]].forEach(([k, d]) => {
+  const a = makeArrow(GZC[k]); a.quaternion.setFromUnitVectors(UP, d);
+  a.userData.giz = { type: "axis", k, dir: d, scale }; grp.add(a); gizPick.push(a);
+});
+// ô mặt phẳng: dời / co giãn theo 2 trục (màu theo trục vuông góc)
+[["x", "z", "y"], ["x", "y", "z"], ["z", "y", "x"]].forEach(([k1, k2, kn]) => {
+  const m = gmat(GZC[kn]); m.opacity = 0.35;
+  const sq = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), m);
+  const d1 = k1 === "z" ? new THREE.Vector3(0, 0, -1) : axDir(k1), d2 = k2 === "z" ? new THREE.Vector3(0, 0, -1) : axDir(k2);
+  sq.position.copy(d1.clone().add(d2).multiplyScalar(0.3));
+  sq.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axDir(kn));
+  const g = new THREE.Group(); g.add(sq); g.userData.mat = m; g.userData.color = GZC[kn]; g.userData.op = 0.35;
+  g.userData.giz = { type: "plane", n: axDir(kn), ks: [k1, k2], scale }; grp.add(g); gizPick.push(g);
+});
+grp.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), gmat(0xffffff)));
+};
+buildGiz(gizMove, false); buildGiz(gizSize, true);
+let clipMode = null;   // null: không hiện mũi tên (mặc định) / "move" dời / "size" co giãn
+function setClipMode(m) {
+  clipMode = m;
+  document.getElementById("clipModeMove").classList.toggle("on", m === "move");
+  document.getElementById("clipModeSize").classList.toggle("on", m === "size");
+}
+// bấm lại nút đang bật thì tắt mũi tên
+document.getElementById("clipModeMove").onclick = () => setClipMode(clipMode === "move" ? null : "move");
+document.getElementById("clipModeSize").onclick = () => setClipMode(clipMode === "size" ? null : "size");
+// nút Frame: bật / tắt khung xanh của hộp, model vẫn bị cắt
+function setClipFrame(on) {
+  clipFrame = on; localStorage.setItem("kmdd_clipframe", on ? "1" : "0");
+  document.getElementById("clipFrameBtn").classList.toggle("on", on);
+  if (clip.box) clipHelper.visible = on;
+}
+document.getElementById("clipFrameBtn").onclick = () => setClipFrame(!clipFrame);
+setClipFrame(clipFrame);
+// đặt vị trí + cỡ cố định trên màn hình, rồi vẽ đè lên trên (không bị Section box cắt)
+function placeClipHandles() {
+  clipHandles.forEach(h => h.el.hidden = true);  // chấm tròn cũ: thay bằng mũi tên 3D
+  const on = !!clip.box;
+  gizMove.visible = on && clipMode === "move"; gizSize.visible = on && clipMode === "size";
+  if (!on) return;
+  const c = clip.box.getCenter(new THREE.Vector3());
+  const px = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / view.clientHeight;  // m / px tại khoảng cách 1
+  [gizMove, gizSize].forEach(g => { g.position.copy(c); g.scale.setScalar(camera.position.distanceTo(c) * px * 70); });   // dài ~70 px
+  const planes = renderer.clippingPlanes;
+  renderer.clippingPlanes = []; renderer.autoClear = false; renderer.clearDepth();
+  renderer.render(gizScene, camera);
+  renderer.autoClear = true; renderer.clippingPlanes = planes;
+}
+// bấm / kéo mũi tên (bắt trước OrbitControls và trước lệnh chọn support)
+{
+  const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let hot = null, drag = null;
+  const hitGiz = e => {
+    if (!clip.box || e.target !== renderer.domElement) return null;   // bỏ qua khi bấm lên nút / bảng nằm trên 3D
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    rc.setFromCamera(ndc, camera);
+    const list = gizPick.filter(g => g.parent.visible);
+    const h = rc.intersectObjects(list, true)[0];
+    if (!h) return null;
+    let o = h.object; while (o && !o.userData.giz) o = o.parent;
+    return o;
+  };
+  const paint = (g, on) => { if (!g) return; g.userData.mat.color.setHex(on ? HOVER_C : g.userData.color); g.userData.mat.opacity = on ? 0.9 : (g.userData.op || 0.95); };
+  const pxPerM = (p, d) => { const a = toScr(p), b = toScr(p.clone().add(d)); return [b[0] - a[0], b[1] - a[1]]; };
+  const rayPlane = (e, n, p) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    rc.setFromCamera(ndc, camera);
+    return rc.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, p), new THREE.Vector3());
+  };
+  const snap = v => Math.round(v / 0.05) * 0.05;
+  view.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const g = hitGiz(e); if (!g) return;
+    e.stopPropagation(); e.preventDefault();
+    const info = g.userData.giz, p = g.getWorldPosition(new THREE.Vector3());
+    drag = { g, info, x: e.clientX, y: e.clientY, adj: clip.adj.slice(), p, size: clip.box.getSize(new THREE.Vector3()) };
+    if (info.type === "plane") drag.h0 = rayPlane(e, info.n, p);
+    else drag.u = pxPerM(p, info.dir);
+    controls.enabled = false; paint(g, true);
+    view.setPointerCapture(e.pointerId);
+  }, true);
+  addEventListener("pointermove", e => {
+    if (!drag) {   // rê chuột: mũi tên dưới con trỏ sáng vàng
+      if (e.buttons) return;
+      const g = hitGiz(e);
+      if (g !== hot) { paint(hot, false); paint(g, true); hot = g; renderer.domElement.style.cursor = g ? "grab" : ""; }
+      return;
+    }
+    e.stopPropagation();
+    const { info } = drag, a = drag.adj.slice();
+    let txt = "";
+    if (info.type === "plane") {
+      const h = rayPlane(e, info.n, drag.p); if (!h || !drag.h0) return;
+      const d = h.sub(drag.h0);
+      if (info.scale) {   // co giãn đều 2 trục, kéo ra xa tâm = to ra
+        const m = snap((d.dot(sgnDir(info.ks[0])) + d.dot(sgnDir(info.ks[1]))) / 2);
+        info.ks.forEach(k => { const i = { x: 0, y: 2, z: 4 }[k], mm = Math.max(m, -(drag.size[k] - 0.2) / 2); a[i] -= mm; a[i + 1] += mm; });
+        txt = `Scale ${GZN[info.ks[0]]}${GZN[info.ks[1]]} ${m >= 0 ? "+" : ""}${(2 * m).toFixed(2)} m`;
+      } else {
+        info.ks.forEach(k => { const i = { x: 0, y: 2, z: 4 }[k], m = snap(d[k]); a[i] += m; a[i + 1] += m; });
+        txt = `Move box ${GZN[info.ks[0]]}${GZN[info.ks[1]]}`;
+      }
+    } else {
+      const [ux, uy] = drag.u, L2 = ux * ux + uy * uy, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      const m = snap(L2 > 4 ? (dx * ux + dy * uy) / L2 : -dy / 40);   // m theo hướng mũi tên
+      const sgn = info.dir.x + info.dir.y + info.dir.z;                 // +1 / −1 so với trục three
+      const i = { x: 0, y: 2, z: 4 }[info.k];
+      if (info.scale) {   // kéo theo chiều mũi tên = to ra đều 2 phía, ngược lại = nhỏ lại (giữ tối thiểu 0.2 m)
+        const mm = Math.max(m, -(drag.size[info.k] - 0.2) / 2); a[i] -= mm; a[i + 1] += mm;
+        txt = `Scale ${GZN[info.k]}: ${(drag.size[info.k] + 2 * mm).toFixed(2)} m`;
+      } else { a[i] += m * sgn; a[i + 1] += m * sgn; txt = `Move box ${GZN[info.k]} ${m >= 0 ? "+" : ""}${m.toFixed(2)} m`; }
+    }
+    clip.adj = a; applyClip();
+    const r = view.getBoundingClientRect();
+    clipVal.hidden = false; clipVal.textContent = txt;
+    clipVal.style.left = (e.clientX - r.left + 14) + "px"; clipVal.style.top = (e.clientY - r.top - 10) + "px";
+  }, true);
+  const end = e => {
+    if (!drag) return;
+    e.stopPropagation(); paint(drag.g, false); hot = null;
+    drag = null; controls.enabled = true; clipVal.hidden = true; down = null;
+  };
+  addEventListener("pointerup", end, true); addEventListener("pointercancel", end, true);
+}
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "b") toggleClip();
+  else if (k === "g") toggleGrid();
+  else if (k === "d") setDark(!view.classList.contains("dark3d"));
+});
+
+// ---------- Trục lưới (nút # trên thanh công cụ, phím G) ----------
+// Toạ độ trục theo hệ toạ độ model (m, Z lên), đo từ bản vẽ framing plan + model (skill pms-structure-tag, grid_<KEY>.json).
+// Thêm giàn khác: thêm 1 dòng { x: {tên trục: toạ độ X}, y: {tên trục: toạ độ Y} }.
+const GRIDS = {
+  KM: { x: { "1A": 90.5, "1": 100, "2": 109, "2A": 115.5 }, y: { "A": 109, "B": 100 } },
+};
+GRIDS.DD = GRIDS.KM;   // Đầm Dơi cùng thiết kế với Khánh Mỹ: dùng chung hệ trục
+const gridGroup = new THREE.Group(); gridGroup.renderOrder = 20; scene.add(gridGroup);
+let gridOn = localStorage.getItem("kmdd_grid") === "1", gridKey = "", deckLv = null, gridTick = 0;
+// cao độ từng sàn = cao độ có nhiều đỉnh kết cấu nhất trong vùng đó (mặt dầm chính)
+function deckLevels() {
+  if (deckLv) return deckLv;
+  deckLv = {};
+  const byZone = {};
+  structures.forEach(s => (byZone[s.zone] = byZone[s.zone] || []).push(s.mesh));
+  const v = new THREE.Vector3();
+  Object.entries(byZone).forEach(([z, meshes]) => {
+    const hist = new Map();
+    meshes.forEach(m => {
+      const pos = m.geometry.attributes.position; if (!pos) return;
+      m.updateWorldMatrix(true, false);
+      const step = Math.max(1, Math.floor(pos.count / 20000));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        const b = Math.round(v.y * 5) / 5; hist.set(b, (hist.get(b) || 0) + 1);
+      }
+    });
+    let best = null, n = -1; hist.forEach((c, b) => { if (c > n) { n = c; best = b; } });
+    if (best != null) deckLv[z] = best;
+  });
+  return deckLv;
+}
+function bubble(text, col, bg, w = 1) {
+  const c = document.createElement("canvas"); c.width = 128 * w; c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = bg; g.strokeStyle = col; g.lineWidth = 8;
+  g.beginPath();
+  if (w === 1) g.arc(64, 64, 54, 0, Math.PI * 2); else g.roundRect(6, 22, c.width - 12, 84, 18);
+  g.fill(); g.stroke();
+  g.fillStyle = col; g.font = `bold ${text.length > 2 ? 44 : 56}px Segoe UI, Arial`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, c.width / 2, 68);
+  // sizeAttenuation false: bóng giữ cỡ cố định trên màn hình (~26 px), zoom sát không to ra
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, sizeAttenuation: false }));
+  sp.renderOrder = 21; sp.scale.set(0.034 * w, 0.034, 1);
+  return sp;
+}
+// nhãn giao điểm: chữ nhỏ trên nền mờ, nằm ngay trên giao điểm (đáy nhãn chạm điểm), cỡ cố định trên màn hình
+function gridTag(text, col, dark) {
+  const c = document.createElement("canvas"); c.width = 192; c.height = 96;
+  const g = c.getContext("2d");
+  g.fillStyle = dark ? "rgba(22,25,31,.78)" : "rgba(255,255,255,.85)"; g.strokeStyle = col; g.lineWidth = 4;
+  g.beginPath(); g.roundRect(10, 8, 172, 56, 14); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(84, 64); g.lineTo(96, 84); g.lineTo(108, 64); g.fill();   // mũi nhọn chỉ xuống giao điểm
+  g.fillStyle = col; g.font = "bold 36px Segoe UI, Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, 96, 38);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, sizeAttenuation: false }));
+  sp.center.set(0.5, 0.12); sp.renderOrder = 22; sp.scale.set(0.05, 0.025, 1);
+  return sp;
+}
+// chỉ vẽ trục của 1 sàn cho đỡ rối: chip Structure đang chọn > sàn của support đang chọn > sàn gần chỗ đang nhìn nhất
+function gridDecks(lv) {
+  const all = Object.keys(lv);
+  if (state.strZones.size) return all.filter(z => state.strZones.has(z));
+  if (selected && lv[selected.zone] != null) return [selected.zone];
+  const ty = controls.target.y;
+  let best = null; all.forEach(z => { if (best == null || Math.abs(lv[z] - ty) < Math.abs(lv[best] - ty)) best = z; });
+  return best ? [best] : [];
+}
+function refreshGrid(force) {
+  const G = GRIDS[PLAT], dark = view.classList.contains("dark3d");
+  const lv = gridOn && G ? deckLevels() : {};
+  const zones = gridDecks(lv).sort((a, b) => lv[a] - lv[b]);
+  const bx = clip.box ? [...clip.box.min.toArray(), ...clip.box.max.toArray()].map(v => v.toFixed(1)).join(",") : "";
+  const key = gridOn + "|" + dark + "|" + zones.join(",") + "|" + bx;
+  if (key === gridKey && !force) return;
+  gridKey = key;
+  gridGroup.children.slice().forEach(o => { gridGroup.remove(o); o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+  if (!gridOn || !G || !zones.length) return;
+  const col = dark ? "#ff8a8a" : "#d6336c", bg = dark ? "#16191f" : "#ffffff";
+  // phạm vi đường trục: khung lưới trục + 3 m (three: x = X, z = −Y), không kéo hết chiều dài kết cấu
+  const [cx, cy] = MODEL_C;
+  const gx = Object.fromEntries(Object.entries(G.x).map(([n, X]) => [n, X - cx]));     // X model -> x three
+  const gz = Object.fromEntries(Object.entries(G.y).map(([n, Y]) => [n, -(Y - cy)]));  // Y model -> z three
+  const xs = Object.values(gx), zs = Object.values(gz), M = 3;
+  const x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M;
+  const z0 = Math.min(...zs) - M, z1 = Math.max(...zs) + M;   // z1 = phía Y nhỏ = "dưới" trên mặt bằng
+  const mat = new THREE.LineDashedMaterial({ color: col, dashSize: 0.8, gapSize: 0.3, depthTest: false, transparent: true, opacity: 0.75 });
+  zones.forEach(z => {
+    const y = lv[z], pts = [];
+    // bóng tên trục 1 đầu như bản vẽ: trục số ở dưới, trục chữ ở bên trái
+    Object.entries(gx).forEach(([n, X]) => {
+      pts.push(new THREE.Vector3(X, y, z0), new THREE.Vector3(X, y, z1));
+      const b = bubble(n, col, bg); b.position.set(X, y, z1 + 0.6); gridGroup.add(b);
+    });
+    Object.entries(gz).forEach(([n, Z]) => {
+      pts.push(new THREE.Vector3(x0, y, Z), new THREE.Vector3(x1, y, Z));
+      const b = bubble(n, col, bg); b.position.set(x0 - 0.6, y, Z); gridGroup.add(b);
+    });
+    // nhãn nhỏ tại mỗi giao điểm (chỗ chân giàn), vd "B/2A"; Section box bật thì chỉ hiện nhãn nằm trong hộp
+    Object.entries(gz).forEach(([nz, Z]) => Object.entries(gx).forEach(([nx, X]) => {
+      const p = new THREE.Vector3(X, y, Z);
+      if (clip.box && !clip.box.containsPoint(p)) return;
+      const t = gridTag(`${nz}/${nx}`, col, dark); t.position.copy(p); gridGroup.add(t);
+    }));
+    const ln = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat);
+    ln.computeLineDistances(); ln.renderOrder = 20; gridGroup.add(ln);
+    // tên sàn ở góc trên-trái, cách xa các bóng trục để không đè lên nhau
+    const tag = bubble(z, col, bg, 2); tag.position.set(x0 - 0.6, y, z0 - 3); gridGroup.add(tag);
+  });
+}
+function toggleGrid() {
+  if (!GRIDS[PLAT]) { flashHint(`No grid coordinates for ${PLAT_NAME} yet. Send a framing plan drawing of this platform to add the grid.`); return; }
+  gridOn = !gridOn; localStorage.setItem("kmdd_grid", gridOn ? "1" : "");
+  document.getElementById("gridBtn").classList.toggle("on", gridOn);
+  refreshGrid();
+}
+document.getElementById("gridBtn").onclick = toggleGrid;
+
+// chữ nguồn PMS đã ẩn: đưa nội dung vào tooltip của chấm xanh
+{
+  const s = document.getElementById("pmsSrc"), w = s.closest(".pmssrc");
+  const upd = () => w.title = "PMS data in use: " + (s.textContent || "—");
+  new MutationObserver(upd).observe(s, { childList: true, characterData: true, subtree: true }); upd();
+}
+// ---------- số Rev góc phải trên (sửa APP_REV mỗi lần phát hành bản mới) ----------
+const APP_REV = "1.0";
+document.getElementById("appRev").textContent = "Rev " + APP_REV;
+document.getElementById("bgBtn").onclick = () => setDark(!view.classList.contains("dark3d"));
+// Focus (như Navisworks): đưa điểm bấm vào giữa màn hình, xoay quanh điểm đó; khoảng cách giữ nguyên
+function focusAt(p) {
+  const off = camera.position.clone().sub(controls.target);
+  controls.target.copy(p); camera.position.copy(p).add(off); controls.update();
+}
+renderer.domElement.addEventListener("dblclick", e => { if (meas.on) return; const p = hitPoint(e); if (p) focusAt(p); });
+
+// Lăn chuột kiểu Navisworks: zoom về đúng điểm dưới con trỏ (support / kết cấu / ống).
+// Mỗi nấc đi 1 tỉ lệ khoảng cách tới điểm đó -> không bao giờ bị "kẹt" như zoom mặc định của OrbitControls
+// (zoom mặc định chậm dần rồi đứng khi tới gần tâm xoay). Tâm xoay cũng kéo dần về điểm đang zoom,
+// nên zoom vào 1 support rồi xoay là xoay quanh chính support đó.
+controls.enableZoom = false;
+{
+  let anchor = null, ax = 0, ay = 0, at = 0;
+  const dir = new THREE.Vector3();
+  renderer.domElement.addEventListener("wheel", e => {
+    e.preventDefault();
+    if (!e.deltaY) return;
+    const now = performance.now();
+    // lăn liên tục tại cùng chỗ: dùng lại điểm cũ (đỡ phải dò lại mỗi nấc, mượt trên touchpad)
+    if (!anchor || now - at > 250 || Math.abs(e.clientX - ax) > 4 || Math.abs(e.clientY - ay) > 4) {
+      anchor = hitPoint(e);
+      if (!anchor) {   // trỏ vào chỗ trống: lấy điểm trên tia con trỏ, cách bằng khoảng tới tâm xoay
+        const r = renderer.domElement.getBoundingClientRect();
+        mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(mouse, camera);
+        anchor = ray.ray.at(Math.max(camera.position.distanceTo(controls.target), 1), new THREE.Vector3());
+      }
+      ax = e.clientX; ay = e.clientY;
+    }
+    at = now;
+    const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;   // dòng / trang -> px
+    const notch = THREE.MathUtils.clamp(Math.abs(px) / 100, 0.15, 3);
+    const s = Math.pow(0.8, notch);                       // zoom vào: còn 80% khoảng cách mỗi nấc
+    const k = px < 0 ? s : 1 / s;                         // zoom ra: ngược lại
+    const d = camera.position.distanceTo(anchor);
+    if (px < 0 && d * k < 0.08) {                         // đã sát điểm: đi xuyên tới trước 0.2 m (không kẹt)
+      camera.getWorldDirection(dir).multiplyScalar(0.2);
+      camera.position.add(dir); controls.target.add(dir); anchor.add(dir);
+    } else {
+      camera.position.sub(anchor).multiplyScalar(k).add(anchor);
+      controls.target.sub(anchor).multiplyScalar(k).add(anchor);
+    }
+    controls.update();
+  }, { passive: false });
+}
+
+// ---------- Measure (giống Navisworks): Point to Point / Point Line / Angle, bắt điểm đỉnh - cạnh - mặt ----------
+// model gốc Z-up được xoay sang Y-up: X = x, Y = -z, Z(cao độ) = y của three.js
+const meas = { on: false, mode: "p2p", pts: [], hover: null };
+// đường đo vẽ bằng SVG trên màn hình: nét dày, nét đứt theo pixel -> zoom xa / gần đều rõ
+// 3 nhánh X (đỏ) / Y (xanh lá) / Z (xanh dương) nét đứt như Navisworks
+const AXC = { X: "#ff1f1f", Y: "#12b03a", Z: "#1f4bff" };
+const mLayer = document.getElementById("measLayer"), mSnap = document.getElementById("measSnap"), mRes = document.getElementById("measRes");
+const SVGNS = "http://www.w3.org/2000/svg", mSvg = document.createElementNS(SVGNS, "svg");
+mSvg.id = "measSvg"; mLayer.prepend(mSvg);
+let mEls = [], mSegs = [];
+const toScr = p => { const v = p.clone().project(camera); return [(v.x + 1) / 2 * view.clientWidth, (1 - v.y) / 2 * view.clientHeight, v.z < 1]; };
+const fmtM = d => d >= 100 ? d.toFixed(2) + " m" : d >= 1 ? d.toFixed(3) + " m" : (d * 1000).toFixed(0) + " mm";
+function snapHit(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const objs = [...supports, ...pipes, ...structures].map(x => x.mesh).concat(others).filter(o => o.visible);
+  const h = ray.intersectObjects(objs, false).find(inClip);
+  if (!h) return null;
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (h.face) {
+    const pos = h.object.geometry.attributes.position;
+    const vs = [h.face.a, h.face.b, h.face.c].map(i => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(h.object.matrixWorld));
+    let best = null, bd = 14;  // đỉnh trong 14px
+    vs.forEach(v => { const [x, y] = toScr(v), d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = v; } });
+    if (best) return { p: best, kind: "vertex" };
+    bd = 8;  // cạnh trong 8px
+    for (let i = 0; i < 3; i++) {
+      const seg = new THREE.Line3(vs[i], vs[(i + 1) % 3]), q = seg.closestPointToPoint(h.point, true, new THREE.Vector3());
+      const [x, y] = toScr(q), d = Math.hypot(x - mx, y - my);
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (best) return { p: best, kind: "edge" };
+  }
+  return { p: h.point.clone(), kind: "face" };
+}
+function measHover(e) {
+  meas.hover = snapHit(e);
+  renderer.domElement.style.cursor = "crosshair";
+  mSnap.className = meas.hover ? meas.hover.kind : "";
+  drawMeas();
+}
+function measClick(e) {
+  const s = snapHit(e); if (!s) return;
+  const need = { p2p: 2, angle: 3 }[meas.mode];
+  if (need && meas.pts.length >= need) meas.pts = [];  // đo xong thì bấm tiếp = bắt đầu số đo mới
+  meas.pts.push(s.p); drawMeas();
+}
+function measText() {
+  const P = meas.pts, n = P.length;
+  if (meas.mode === "p2p") {
+    if (n < 2) return n ? "<i>Click the second point</i>" : "<i>Click the first point</i>";
+    const d = P[1].clone().sub(P[0]), sg = v => (v < 0 ? "-" : "") + fmtM(Math.abs(v));
+    return `<b>${fmtM(d.length())}</b> &nbsp;<i>X</i> ${sg(d.x)} <i>Y</i> ${sg(-d.z)} <i>Z</i> ${sg(d.y)}`;
+  }
+  if (meas.mode === "line") {
+    if (n < 2) return n ? "<i>Click the next point</i>" : "<i>Click the first point</i>";
+    let t = 0; for (let i = 1; i < n; i++) t += P[i].distanceTo(P[i - 1]);
+    return `<i>Total</i> <b>${fmtM(t)}</b> · ${n - 1} segment${n > 2 ? "s" : ""}`;
+  }
+  if (n < 3) return ["<i>Click the first point</i>", "<i>Click the vertex</i>", "<i>Click the third point</i>"][n];
+  return `<i>Angle</i> <b>${angleAt(P).toFixed(2)}°</b>`;
+}
+const angleAt = P => THREE.MathUtils.radToDeg(P[0].clone().sub(P[1]).angleTo(P[2].clone().sub(P[1])));
+function drawMeas() {
+  const P = meas.pts;
+  const need = { p2p: 2, angle: 3 }[meas.mode];
+  const rub = meas.on && meas.hover && P.length && !(need && P.length >= need);
+  mRes.innerHTML = measText();
+  // đoạn thẳng SVG: chính (cam liền), tạm (cam đứt), nhánh trục (màu đứt)
+  mSegs.forEach(s => s.el.remove()); mSegs = [];
+  const seg = (a, b, color, dash, w = 2) => {
+    const el = document.createElementNS(SVGNS, "line");
+    el.setAttribute("stroke", color); el.setAttribute("stroke-width", w);
+    if (dash) el.setAttribute("stroke-dasharray", dash);
+    mSvg.append(el); mSegs.push({ el, a, b });
+  };
+  for (let i = 1; i < P.length; i++) seg(P[i - 1], P[i], "#ff8a00", "", 2);
+  if (rub) seg(P[P.length - 1], meas.hover.p, "#ff8a00", "7 5", 1.6);
+  // chấm điểm + nhãn số đo
+  mEls.forEach(x => x.el.remove()); mEls = [];
+  const add = (cls, p, txt) => { const el = document.createElement("div"); el.className = cls; if (txt) el.textContent = txt; mLayer.append(el); mEls.push({ el, p }); };
+  P.forEach(p => add("mp", p));
+  if (meas.mode !== "angle") for (let i = 1; i < P.length; i++) add("ml", P[i - 1].clone().lerp(P[i], .5), fmtM(P[i].distanceTo(P[i - 1])));
+  if (meas.mode === "angle" && P.length === 3) add("ml", P[1], angleAt(P).toFixed(1) + "°");
+  if (meas.mode === "line" && P.length > 2) { let t = 0; for (let i = 1; i < P.length; i++) t += P[i].distanceTo(P[i - 1]); add("ml tot", P[P.length - 1], "Σ " + fmtM(t)); }
+  if (rub) { const d = meas.hover.p.distanceTo(P[P.length - 1]); if (meas.mode !== "angle") add("ml", P[P.length - 1].clone().lerp(meas.hover.p, .5), fmtM(d)); }
+  // Point to Point xong: như Navisworks, từ điểm đầu đi thẳng đứng (Z) -> Y -> X tới điểm cuối, mỗi nhánh 1 nhãn có dấu
+  if (meas.mode === "p2p" && P.length === 2) {
+    const d = P[1].clone().sub(P[0]);
+    const a = P[0], b = a.clone().add(new THREE.Vector3(0, d.y, 0)), c = b.clone().add(new THREE.Vector3(0, 0, d.z));
+    [["Z", a, b, d.y], ["Y", b, c, -d.z], ["X", c, P[1], d.x]].forEach(([k, s, t, v]) => {
+      if (Math.abs(v) < 5e-4) return;
+      seg(s, t, AXC[k], "6 4", 1.8);
+      const el = document.createElement("div"); el.className = "max";
+      el.innerHTML = `<b style="background:${AXC[k]}">${k}</b>${v < 0 ? "-" : ""}${fmtM(Math.abs(v))}`;
+      mLayer.append(el); mEls.push({ el, p: s.clone().lerp(t, .5) });
+    });
+  }
+  placeMeas();
+}
+function placeMeas() {  // gọi mỗi khung hình: bám theo camera
+  mSegs.forEach(({ el, a, b }) => {
+    const [x1, y1, o1] = toScr(a), [x2, y2, o2] = toScr(b);
+    el.style.display = o1 && o2 ? "" : "none";
+    el.setAttribute("x1", x1); el.setAttribute("y1", y1); el.setAttribute("x2", x2); el.setAttribute("y2", y2);
+  });
+  mEls.forEach(({ el, p }) => { const [x, y, ok] = toScr(p); el.style.display = ok ? "" : "none"; el.style.left = x + "px"; el.style.top = y + "px"; });
+  if (meas.on && meas.hover) { const [x, y, ok] = toScr(meas.hover.p); mSnap.style.display = ok ? "block" : "none"; mSnap.style.left = x + "px"; mSnap.style.top = y + "px"; }
+  else mSnap.style.display = "none";
+}
+function setMeas(on) {
+  meas.on = on; meas.hover = null;
+  document.getElementById("measBtn").classList.toggle("on", on);
+  document.getElementById("measBar").hidden = !on;
+  if (!on) { meas.pts = []; renderer.domElement.style.cursor = ""; }
+  drawMeas();
+}
+document.getElementById("measBtn").onclick = () => setMeas(!meas.on);
+document.getElementById("measOff").onclick = () => setMeas(false);
+document.getElementById("measClear").onclick = () => { meas.pts = []; drawMeas(); };
+document.querySelectorAll("[data-mm]").forEach(b => b.onclick = () => {
+  meas.mode = b.dataset.mm; meas.pts = [];
+  document.querySelectorAll("[data-mm]").forEach(x => x.classList.toggle("on", x === b)); drawMeas();
+});
+renderer.domElement.addEventListener("pointerleave", () => { if (meas.on) { meas.hover = null; drawMeas(); } });
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  if (e.key.toLowerCase() === "m") setMeas(!meas.on);
+  else if (e.key === "Escape" && meas.on) { if (meas.pts.length) { meas.pts = []; drawMeas(); } else setMeas(false); }
+});
+// double-click nút giữa = zoom toàn bộ (Navisworks)
+let lastMid = 0;
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.button !== 1) return;
+  const t = performance.now();
+  if (t - lastMid < 350) fit(); lastMid = t;
+});
+// phím tắt: Home = xem toàn bộ, F = zoom vào đối tượng đang chọn, 1-5 = góc nhìn
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "home") { e.preventDefault(); fit(); }
+  else if (k === "f") { const o = selected?.mesh || selPipe?.mesh; o ? fit([o]) : fit(); }
+  else if (/^[1-5]$/.test(k)) setView3d(["iso", "top", "front", "right", "left"][+k - 1]);
+});
+document.querySelectorAll("[data-v3]").forEach(b => b.onclick = () => setView3d(b.dataset.v3));
+renderer.domElement.addEventListener("pointermove", e => {
+  if (e.buttons) { tip.style.display = "none"; return; }
+  if (meas.on) { tip.style.display = "none"; measHover(e); return; }
+  const s = pick(e);
+  if (!s) { tip.style.display = "none"; renderer.domElement.style.cursor = ""; return; }
+  const r = view.getBoundingClientRect();
+  if (s.line) tip.textContent = `${s.line} · ${s.sys} line`;
+  else { const r = pms.get(s.tag); tip.textContent = `${s.tag} · ${(statusEn(r?.status) || CAT[s.cat].label).replace(/^\d+\.\s*/, "")}`; }
+  tip.style.left = (e.clientX - r.left + 12) + "px"; tip.style.top = (e.clientY - r.top + 12) + "px";
+  tip.style.display = "block"; renderer.domElement.style.cursor = "pointer";
+});
+
+// ---------- ViewCube (như Navisworks): bấm mặt / cạnh / góc để đổi hướng nhìn, la bàn N-E-S-W ----------
+const cubeBox = document.getElementById("viewcube");
+const cubeR = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+cubeR.setPixelRatio(Math.min(devicePixelRatio, 2)); cubeR.setSize(96, 96);
+cubeBox.prepend(cubeR.domElement);
+const cubeScene = new THREE.Scene();
+const cubeCam = new THREE.OrthographicCamera(-1.55, 1.55, 1.55, -1.55, 0.1, 20);
+cubeScene.add(new THREE.HemisphereLight(0xffffff, 0xb0b6c0, 2.6));
+function faceTex(label) {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#f7f8fa"; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "#aeb5c0"; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
+  g.fillStyle = "#3a4252"; g.font = "bold 31px Segoe UI, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(label, 64, 66, 112);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// thứ tự mặt BoxGeometry: +X, -X, +Y, -Y, +Z, -Z
+const cubeMats = ["RIGHT", "LEFT", "TOP", "BOTTOM", "FRONT", "BACK"].map(l => new THREE.MeshLambertMaterial({ map: faceTex(l) }));
+const cube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), cubeMats);
+cubeScene.add(cube);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.5, 48),
+  new THREE.MeshBasicMaterial({ color: 0xc9ced6, side: THREE.DoubleSide, transparent: true, opacity: .85 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = -0.8; cubeScene.add(ring);
+[["N", 0, -1], ["S", 0, 1], ["E", 1, 0], ["W", -1, 0]].forEach(([t, x, z]) => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d"); g.fillStyle = t === "N" ? "#d62828" : "#4b5563";
+  g.font = "bold 40px Segoe UI, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, 32, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(.42, .42, 1); s.position.set(x * 1.38, -0.8, z * 1.38); cubeScene.add(s);
+});
+const cubeRay = new THREE.Raycaster(), cubeM = new THREE.Vector2();
+let cubeHover = -1;
+function cubeHit(e) {
+  const r = cubeR.domElement.getBoundingClientRect();
+  cubeM.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  cubeRay.setFromCamera(cubeM, cubeCam);
+  return cubeRay.intersectObject(cube, false)[0];
+}
+cubeR.domElement.addEventListener("pointermove", e => {
+  const h = cubeHit(e), f = h ? h.face.materialIndex : -1;
+  if (f === cubeHover) return;
+  if (cubeHover >= 0) cubeMats[cubeHover].color.set(0xffffff);
+  if (f >= 0) cubeMats[f].color.set(0xa9c8ff);
+  cubeHover = f; cubeR.domElement.style.cursor = f >= 0 ? "pointer" : "";
+});
+cubeR.domElement.addEventListener("pointerleave", () => {
+  if (cubeHover >= 0) cubeMats[cubeHover].color.set(0xffffff); cubeHover = -1;
+});
+cubeR.domElement.addEventListener("click", e => {
+  const h = cubeHit(e); if (!h) return;
+  // điểm bấm gần mép -> nhìn theo cạnh / góc (vd góc trên-phải-trước = iso), giữa mặt -> nhìn thẳng mặt đó
+  const p = h.point.clone().divideScalar(0.75);
+  const d = new THREE.Vector3(...["x", "y", "z"].map(k => Math.abs(p[k]) > 0.55 ? Math.sign(p[k]) : 0));
+  if (!d.x && !d.z) d.z = 0.001;  // nhìn thẳng từ trên / dưới
+  flyTo(d);
+});
+// đổi hướng nhìn mượt (0.35 s), giữ tâm và khoảng cách
+let fly = null;
+function flyTo(dir) {
+  const dist = camera.position.distanceTo(controls.target);
+  const from = camera.position.clone().sub(controls.target).normalize();
+  fly = { from, to: dir.clone().normalize(), dist, t0: performance.now() };
+}
+function stepFly() {
+  if (!fly) return;
+  const k = Math.min((performance.now() - fly.t0) / 350, 1), e = k * (2 - k);
+  const v = fly.from.clone().lerp(fly.to, e);
+  if (v.lengthSq() < 1e-6) v.copy(fly.to);
+  camera.position.copy(controls.target).addScaledVector(v.normalize(), fly.dist);
+  if (k === 1) fly = null;
+}
+
+renderer.setAnimationLoop(() => {
+  stepFly(); controls.update();
+  // mặt phẳng cắt gần theo khoảng cách nhìn: zoom sát vẫn thấy rõ, không bị khuyết
+  { const n = Math.min(0.5, Math.max(0.01, camera.position.distanceTo(controls.target) * 0.004));
+    if (Math.abs(n - camera.near) / camera.near > 0.2) { camera.near = n; camera.updateProjectionMatrix(); } }
+  renderer.render(scene, camera);
+  if (meas.on || meas.pts.length) placeMeas();
+  placeClipHandles();
+  if (gridOn && ++gridTick % 20 === 0) refreshGrid();  // đổi sàn theo chỗ đang nhìn (chỉ vẽ lại khi sàn đổi)
+  // cube quay theo camera chính
+  cubeCam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(6);
+  cubeCam.up.copy(camera.up); cubeCam.lookAt(0, 0, 0);
+  cubeR.render(cubeScene, cubeCam);
+});
+</script>
+</body>
+</html>
