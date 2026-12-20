@@ -84,6 +84,7 @@
                    padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
   .chips .br { flex-basis: 100%; height: 0; }
   .chip small { color: var(--muted); margin-left: 2px; }
+  .chip.zero { opacity: .4; }
   .chip.on small { color: #cfd6e2; }
   .upload { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1.5px dashed #b9c0cc; border-radius: 8px; cursor: pointer; background: #fafbfc; }
   .upload.drag { border-color: var(--accent); background: #eef4ff; }
@@ -1184,9 +1185,24 @@ function supVisible(s, ignoreCats) {
   return true;
 }
 
+// số nhỏ trên chip Area (PMS deck): đếm theo ô trạng thái đang chọn (vd chọn Site welding -> mỗi deck còn bao nhiêu cây Site welding)
+function updateZoneCounts() {
+  const n = {};
+  supports.forEach(s => {
+    if (state.onlyList && s.cat === "none") return;
+    if (state.cats.size && !state.cats.has(s.cat)) return;
+    n[s.zone] = (n[s.zone] || 0) + 1;
+  });
+  document.querySelectorAll("#zones .chip").forEach(c => {
+    const z = c.dataset.z, k = n[z] || 0, sm = c.querySelector("small");
+    if (sm) sm.textContent = k;
+    c.classList.toggle("zero", k === 0 && !c.classList.contains("on"));
+    c.title = `${z}: ${k} supports${state.cats.size ? " (status filter)" : ""} — Ctrl + click to select several`;
+  });
+}
 function apply(refit) {
   if (selected && !supVisible(selected)) select(null);  // đổi lọc làm support đang chọn bị loại thì bỏ chọn
-  showSupports();
+  showSupports(); updateZoneCounts();
   // kết cấu: lọc theo cụm kết cấu riêng; chế độ Làm mờ / Hiện rõ / Ẩn
   const strOn = z => !state.strZones.size || state.strZones.has(z);
   const solid = state.strMode === "show";
