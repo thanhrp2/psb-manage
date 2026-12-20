@@ -1520,7 +1520,25 @@ renderer.domElement.addEventListener("pointerup", e => {
   // bấm thường (không Ctrl): kết quả Search không còn được chọn nữa, chỉ chọn cây vừa bấm (hoặc bỏ chọn hết nếu bấm chỗ trống)
   if (SR.clear()) apply();
   if (h && h.line) selectPipe(h); else select(h);
+  if (h) pivotTo(h.mesh);
 });
+// bấm chọn 1 vật: camera trượt nhẹ đưa vật vào giữa màn hình và lấy tâm vật làm tâm xoay (khoảng cách giữ nguyên)
+let pivotAnim = 0;
+function pivotTo(mesh) {
+  const to = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
+  if (to.distanceTo(controls.target) < 1e-3) return;
+  const t0 = controls.target.clone(), c0 = camera.position.clone(), d = to.clone().sub(t0), start = performance.now(), id = ++pivotAnim;
+  const step = now => {
+    if (id !== pivotAnim) return;
+    const k = Math.min(1, (now - start) / 280), e = 1 - Math.pow(1 - k, 3);
+    controls.target.copy(t0).addScaledVector(d, e); camera.position.copy(c0).addScaledVector(d, e); controls.update();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// đang trượt mà người dùng bấm kéo / lăn chuột thì dừng trượt ngay
+renderer.domElement.addEventListener("pointerdown", () => pivotAnim++);
+renderer.domElement.addEventListener("wheel", () => pivotAnim++, { passive: true });
 // điểm trúng trên mọi vật thể đang hiện (để focus / đặt tâm xoay)
 function hitPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
