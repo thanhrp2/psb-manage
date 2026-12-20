@@ -1,0 +1,28 @@
+# Giữ project Supabase "KMDD" luôn hoạt động (gói miễn phí tự pause sau ~7 ngày không dùng).
+# GitHub tự chạy file này 2 lần / tuần: đọc 1 dòng trong bảng pms_uploads, giống như có người mở trang.
+# Chỉ dùng publishable key (key công khai, đã có sẵn trong index.html), không dùng key bí mật.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 1 * * 1,4"   # 08:00 giờ VN thứ Hai và thứ Năm (01:00 UTC)
+  workflow_dispatch:        # cho phép bấm "Run workflow" để chạy tay
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Supabase
+        env:
+          SB_URL: https://blimjcnacldcxrzzieve.supabase.co
+          SB_KEY: sb_publishable_CjwvY_pVObiGax8CJrA_Aw_cIMiR7LJ
+        run: |
+          code=$(curl -s -o body.txt -w "%{http_code}" \
+            -H "apikey: $SB_KEY" \
+            "$SB_URL/rest/v1/pms_uploads?select=id,created_at&order=id.desc&limit=1")
+          echo "HTTP $code"; cat body.txt; echo
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase không trả lời (HTTP $code). Project có thể đã bị pause: vào supabase.com > Dashboard > KMDD > Restore."
+            exit 1
+          fi
