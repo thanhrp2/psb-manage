@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PSB Manage</title><style>
+<title>PSB Manage</title>
+<script>
+// tự cập nhật: trình duyệt giữ bản cũ riêng cho từng địa chỉ (?g=KM, ?g=DD) -> mỗi lần mở trang so mã bản với máy chủ, khác thì tải lại bản mới
+(function () { var BUILD = "20261222-130915"; if (location.protocol === "file:") return;
+  fetch(location.href, { cache: "reload" }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = t.match(new RegExp("var BUI" + "LD = \"([^\"]+)\"")); if (!m || m[1] === BUILD) return;
+    var k = "kmdd_upd_" + m[1]; if (sessionStorage.getItem(k)) return;   // chỉ tải lại 1 lần cho mỗi bản
+    sessionStorage.setItem(k, "1"); location.reload();
+  }).catch(function () {});
+})();
+</script>
+<style>
   :root {
     --bg: #f4f5f7; --panel: #ffffff; --line: #e3e5e9; --text: #1d2330; --muted: #6b7280;
     --c-done: #2E9E44; --c-sent: #F2A900; --c-todo: #D62828; --c-none: #7B61FF; --accent: #1f6feb;
@@ -470,7 +481,7 @@
       <div class="gtitle srch-toggle open" id="srchHide" title="Expand / collapse Search">Search <span class="g-note">tag / line</span><span class="chev">▸</span></div>
       <div id="srchBody">
         <div class="srch-head"><span>Tag / line list (one per line)</span><button class="mini" id="srchClear">✎ Clear</button></div>
-        <textarea id="srchBox" rows="4" spellcheck="false" placeholder="PS-DDCD-1001&#10;SP-DDWSP-2004&#10;50-DH-51003&#10;(Ctrl+Enter = Search)"></textarea>
+        <textarea id="srchBox" rows="4" spellcheck="false" title="One tag / line no. per line · Ctrl + Enter = Search"></textarea>
         <div class="srch-btns">
           <button class="primary" id="srchGo">🔍 Search</button>
           <button id="srchStop" title="Clear the search filter and show everything again">Stop</button>
@@ -1155,6 +1166,7 @@ function buildZones() {
   chipGroup("pipSys", state.pipSys, cp, "lines", true, s => sysColor[s] || "#4f86c6");
 }
 const mobileUI = () => matchMedia("(max-width: 760px)").matches;
+let setListDock = () => {};   // gán ở phần bảng danh sách support
 // thoát chế độ lịch (nút Exit / phím Esc): về xem trạng thái bình thường, lịch thu gọn
 function exitCal() { if (state.view !== "date") return false; state.calClosed = true; state.dst.clear(); setView("sup"); return true; }
 // đổi chế độ xem Support / Piping: đổi khung bên trái, thanh trên cùng và cách tô màu 3D
@@ -1171,7 +1183,8 @@ function setView(v, first) {
   if (dv) state.calM = state.day?.slice(0, 7) || null;
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === (dv ? "sup" : v)));
   document.getElementById("supGroup").hidden = pv;
-  document.getElementById("supListSec").hidden = pv;   // danh sách support: bảng nổi bên trái khung 3D
+  document.getElementById("supListSec").hidden = pv;
+  setListDock(!dv);   // danh sách support: lịch đóng = gắn vào khung trái, lịch mở = bảng nổi trên 3D
   document.getElementById("pipGroup").hidden = !pv;
   document.getElementById("pipBgRow").hidden = pv || !pipes.length;
   document.getElementById("supBgRow").hidden = !pv;
@@ -2275,7 +2288,6 @@ addEventListener("wheel", () => { controls.enableZoom = false; }, { capture: tru
   const ICON_FLOAT = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect x="7" y="5" width="5.5" height="5" rx="1" fill="currentColor" fill-opacity=".25"/></svg>`;
   function setDock(on) {
     sec.classList.toggle("docked", on); sec.classList.toggle("floatList", !on);
-    localStorage.setItem("kmdd_flist_dock", on ? "1" : "0");
     if (on) { sec.style.left = sec.style.top = sec.style.width = sec.style.height = ""; document.getElementById("supGroup").after(sec); }
     else { document.getElementById("sideDrag").after(sec); restorePos(); }
     dockBtn.innerHTML = on ? ICON_FLOAT : ICON_DOCK;
@@ -2311,7 +2323,9 @@ addEventListener("wheel", () => { controls.enableZoom = false; }, { capture: tru
   // đổi cỡ bằng góc dưới phải: nhớ cỡ mới
   new ResizeObserver(() => { if (sec.classList.contains("floatList") && !sec.classList.contains("min") && (sec.style.width || sec.style.height)) saveLater(); }).observe(sec);
   addEventListener("resize", () => { if (sec.classList.contains("floatList")) clampPos(); });
-  setDock(localStorage.getItem("kmdd_flist_dock") === "1");
+  setDock(false);   // lúc đầu: bảng nổi (setView sẽ đặt lại theo lịch)
+  setListDock = on => { if (sec.classList.contains("docked") !== on) setDock(on); };
+  localStorage.removeItem("kmdd_flist_dock");   // không nhớ nữa: chỗ đặt list đi theo lịch
   // bấm đúp tiêu đề: về chỗ và cỡ mặc định
   head.ondblclick = () => { if (sec.classList.contains("docked")) return; sec.style.left = sec.style.top = sec.style.width = sec.style.height = ""; localStorage.removeItem(LS_POS); };
 }
