@@ -143,7 +143,23 @@
   .fl-head .chev { color: var(--muted); font-size: 11px; transition: transform .15s; }
   .floatList.min .fl-head .chev { transform: rotate(-90deg); }
   #flBody { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; min-height: 0; flex: 1; }
-  .floatList.min #flBody { display: none; }
+  .floatList.min #flBody, #supListSec.docked.min #flBody { display: none; }
+  .fl-dock { border: 1px solid var(--line); background: #fff; border-radius: 6px; width: 24px; height: 22px; padding: 0; display: grid; place-items: center;
+             color: #4b5563; cursor: pointer; flex: none; }
+  .fl-dock:hover { color: var(--accent); background: #eef0f3; }
+  /* list gắn vào khung trái (dưới nhóm Support) */
+  #supListSec.docked { position: static; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+  #supListSec.docked .fl-head { padding: 0; cursor: pointer; }
+  #supListSec.docked #flBody { padding: 0; }
+  #supListSec.docked #list { max-height: 70vh; }
+  aside.drop-target { outline: 2px dashed var(--accent); outline-offset: -4px; }
+  /* kéo tiêu đề để di chuyển, kéo góc dưới phải để đổi cỡ */
+  .floatList { resize: both; min-width: 200px; min-height: 120px; max-width: calc(100% - 24px); }
+  .floatList.min { resize: none; height: auto !important; min-height: 0; }
+  .floatList .fl-head { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .floatList.dragging, .floatList.dragging .fl-head { cursor: grabbing; user-select: none; }
+  .floatList:not(.min)::after { content: ""; position: absolute; right: 2px; bottom: 2px; width: 9px; height: 9px; pointer-events: none;
+    border-right: 2px solid #b5bcc8; border-bottom: 2px solid #b5bcc8; border-radius: 0 0 3px 0; }
   #flBody #q { padding: 5px 8px; font-size: 12px; }
   #flBody #list { max-height: none; flex: 1; min-height: 0; font-size: 12.5px; }
   #flBody #list li { padding: 4px 8px; }
@@ -324,6 +340,10 @@
   #tip { position: absolute; pointer-events: none; background: rgba(29,35,48,.9); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px; display: none; }
   /* lịch tab Date */
   #dateGroup .gtitle::before { background: #00A6B4; }
+  #calHide .chev { margin-left: 6px; }
+  .cal-exit { margin-left: auto; padding: 2px 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; flex: none; }
+  #calHide .g-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #calHide:not(.open) .cal-exit { display: none; }
   #calBody { display: flex; flex-direction: column; gap: 8px; }
   #calBody[hidden] { display: none; }
   .cal-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
@@ -361,7 +381,7 @@
     .kpi .dot { width: 7px; height: 7px; }
     .kpi .lab { font-size: 9.5px; }
     /* mobile: bỏ danh sách support cho gọn (chọn support bằng cách chạm trên 3D hoặc dùng Search) */
-    #supListSec { display: none; }
+    #supListSec, #supListSec.docked { display: none; }
     aside section.pms, #dateGroup { display: none !important; }   /* mobile gọn: không hiện khối PMS và lịch */
     /* bảng lọc: ngăn kéo trượt từ dưới lên */
     aside { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 78dvh; padding: 0 12px 16px;
@@ -439,10 +459,11 @@
       <div class="src" id="pmsHint"></div>
     </section>
     <div class="group compact" id="dateGroup" hidden>
-      <div class="gtitle srch-toggle" id="calHide" title="Open: show the work done on one day (from the PMS dates) · Close: back to normal status view">Calendar <span class="g-note">work done per day</span><span class="chev">▸</span></div>
+      <div class="gtitle srch-toggle" id="calHide" title="Open: show the work done on one day (from the PMS dates) · Close: back to normal status view">Calendar <span class="g-note">work done per day</span><button class="mini cal-exit" id="calExit" title="Exit calendar mode (Esc)">✕ Exit</button><span class="chev">▸</span></div>
       <div id="calBody" hidden>
       <div class="cal-head"><button class="mini" id="calPrev" title="Previous month">◀</button><b id="calTitle"></b><button class="mini" id="calNext" title="Next month">▶</button></div>
       <div class="cal" id="cal"></div>
+      <div class="chips" id="dayStages" title="Work done on the selected day"></div>
       </div>
     </div>
     <div class="group compact" id="srchGroup">
@@ -493,7 +514,7 @@
   <main id="view">
     <div id="sideDrag" title="Drag to resize the left panel (double-click: reset)"></div>
     <section id="supListSec" class="floatList">
-      <div class="fl-head" id="flHead" title="Show / hide the support list"><b>Supports</b><span id="listInfo"></span><span class="chev">▾</span></div>
+      <div class="fl-head" id="flHead" title="Drag to move · click: show / hide · double-click: reset position and size · drag the bottom-right corner to resize"><b>Supports</b><span id="listInfo"></span><button class="fl-dock" id="flDock" type="button"></button><span class="chev">▾</span></div>
       <div id="flBody">
         <input type="search" id="q" placeholder="Search support tag">
         <ul id="list"></ul>
@@ -892,8 +913,6 @@ const DSTAGES = [
   { k: "sweld",   f: "sweld",   label: "Site welding",     color: CAT.sweld.color },
 ];
 const DST = Object.fromEntries(DSTAGES.map(d => [d.k, d]));
-const dayMats = Object.fromEntries(DSTAGES.map(d => [d.k, new THREE.MeshPhongMaterial({ color: d.color, flatShading: true, side: THREE.DoubleSide })]));
-const dayOtherMat = new THREE.MeshPhongMaterial({ color: 0x8a93a3, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.12, depthWrite: false });
 // "dd/mm/yyyy" (hoặc yyyy-mm-dd) -> "yyyy-mm-dd"
 function dayKey(v) {
   const s = String(v || "").trim(); let m;
@@ -1136,6 +1155,8 @@ function buildZones() {
   chipGroup("pipSys", state.pipSys, cp, "lines", true, s => sysColor[s] || "#4f86c6");
 }
 const mobileUI = () => matchMedia("(max-width: 760px)").matches;
+// thoát chế độ lịch (nút Exit / phím Esc): về xem trạng thái bình thường, lịch thu gọn
+function exitCal() { if (state.view !== "date") return false; state.calClosed = true; state.dst.clear(); setView("sup"); return true; }
 // đổi chế độ xem Support / Piping: đổi khung bên trái, thanh trên cùng và cách tô màu 3D
 function setView(v, first) {
   state.view = v = v === "pip" && !pipes.length ? "sup" : v;
@@ -1154,7 +1175,7 @@ function setView(v, first) {
   document.getElementById("pipGroup").hidden = !pv;
   document.getElementById("pipBgRow").hidden = pv || !pipes.length;
   document.getElementById("supBgRow").hidden = !pv;
-  document.getElementById("prog").hidden = pv || dv;
+  document.getElementById("prog").hidden = pv;
   if (!first) select(null);
   apply(!first);
 }
@@ -1220,8 +1241,9 @@ function buildUI() {
   document.getElementById("infoClose").onclick = () => select(null);
   // Esc: thoát chế độ chọn support / line (trừ khi đang gõ trong ô tìm kiếm có chữ)
   document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || (!selected && !selPipe && !srchOn())) return;
+    if (e.key !== "Escape") return;
     if ((e.target.id === "q" || e.target.id === "pq" || e.target.id === "srchBox") && e.target.value) return;
+    if (!selected && !selPipe && !srchOn()) { exitCal(); return; }   // không còn gì để bỏ chọn: Esc thoát chế độ lịch
     if (SR.clear()) apply();   // Esc cũng bỏ chọn kết quả Search (giữ góc nhìn)
     select(null);
   });
@@ -1287,10 +1309,8 @@ const srchOn = () => !!(state.foundSup || state.foundPip);
 const srchDim = x => srchOn() && !(state.foundSup?.has(x) || state.foundPip?.has(x));
 function supVisible(s, ignoreCats) {
   if (!inZones(s)) return false;
-  if (state.view === "date") {   // xem Date: chỉ cây có việc trong ngày đang chọn (ô trạng thái thường không áp dụng)
-    if (state.q && !s.tag.includes(state.q)) return false;
-    return !!ignoreCats || !!dayStage(s);
-  }
+  // lịch đang mở: chỉ cây có việc trong ngày đã chọn (lọc như ô trạng thái: cây ngoài lọc hiện mờ khi công tắc Hide tắt)
+  if (!ignoreCats && state.view === "date" && !dayStage(s)) return false;
   if (!ignoreCats && state.cats.size && !state.cats.has(s.cat)) return false;
   if (state.onlyList && s.cat === "none") return false;
   if (state.q && !s.tag.includes(state.q)) return false;
@@ -1301,18 +1321,16 @@ function supVisible(s, ignoreCats) {
 function updateZoneCounts() {
   const n = {};
   supports.forEach(s => {
-    if (state.view === "date") { if (!dayStage(s)) return; }
-    else {
-      if (state.onlyList && s.cat === "none") return;
-      if (state.cats.size && !state.cats.has(s.cat)) return;
-    }
+    if (state.view === "date" && !dayStage(s)) return;
+    if (state.onlyList && s.cat === "none") return;
+    if (state.cats.size && !state.cats.has(s.cat)) return;
     n[s.zone] = (n[s.zone] || 0) + 1;
   });
   document.querySelectorAll("#zones .chip").forEach(c => {
     const z = c.dataset.z, k = n[z] || 0, sm = c.querySelector("small");
     if (sm) sm.textContent = k;
     c.classList.toggle("zero", k === 0 && !c.classList.contains("on"));
-    c.title = `${z}: ${k} supports${state.view === "date" ? " on " + fmtDay(state.day) : state.cats.size ? " (status filter)" : ""} — Ctrl + click to select several`;
+    c.title = `${z}: ${k} supports${state.view === "date" ? " on " + fmtDay(state.day) : ""}${state.cats.size ? " (status filter)" : ""} — Ctrl + click to select several`;
   });
 }
 function apply(refit) {
@@ -1381,15 +1399,16 @@ function renderKpis() {
       (selPipe ? box("Selected", selPipe.line) : "");
     return;
   }
-  if (state.view === "date") { renderDayKpis(el); return; }
-  const base = supports.filter(s => inZones(s) && (!state.onlyList || s.cat !== "none"));
+  const dv = state.view === "date";
+  if (dv) renderDayChips();
+  const base = supports.filter(s => inZones(s) && (!state.onlyList || s.cat !== "none") && (!dv || dayStage(s)));
   // ô "No PMS data" đứng đầu, trước "Not fabricated"
   [...CATS.filter(c => c.key === "none"), ...CATS.filter(c => c.key !== "none")].forEach(c => {
     if (state.onlyList && c.key === "none") return;
     const n = base.filter(s => s.cat === c.key).length;
     const d = document.createElement("div");
     d.className = "kpi" + (state.cats.has(c.key) ? " on" : state.cats.size ? " off" : "");
-    d.title = `${c.label}: ${n} — click: show only this group (click again to clear) · Ctrl + click: select several groups`;
+    d.title = `${c.label}: ${n}${dv ? " (with work on " + fmtDay(state.day) + ")" : ""} — click: show only this group (click again to clear) · Ctrl + click: select several groups`;
     d.style.setProperty("--kc", c.color);
     // nhãn ngắn cho ô gọn; tên đầy đủ ở tooltip
     const short = { "Not yet fabricated": "Not fabricated", "Fit-up completed": "Fit-up", "Welding completed": "Welding",
@@ -1409,33 +1428,30 @@ function renderKpis() {
   });
 }
 
-// thanh trên khi xem Date: tổng số cây có việc trong ngày + số cây theo từng bước; bấm ô bước để lọc
-function renderDayKpis(el) {
-  const base = supports.filter(s => inZones(s) && (!state.q || s.tag.includes(state.q)));
+// chip dưới lịch: số cây theo từng bước làm trong ngày đã chọn; bấm chip để lọc bước (Ctrl + bấm: nhiều bước)
+function renderDayChips() {
+  const el = document.getElementById("dayStages"); if (!el) return;
   const m = dayIdx.get(state.day) || new Map();
-  const on = base.filter(s => m.has(s.tag));
-  const tot = document.createElement("div");
-  tot.className = "kpi" + (state.dst.size ? " off" : " on");
-  tot.style.setProperty("--kc", "#1d2330");
-  tot.title = `${on.length} supports had work on ${fmtDay(state.day)} — click: show all steps`;
-  tot.innerHTML = `<span class="dot" style="background:#1d2330"></span><b>${on.length}</b><span class="lab">${fmtDay(state.day)}</span>`;
-  tot.onclick = () => { state.dst.clear(); SR.clear?.(); apply(true); };
-  el.append(tot);
+  const base = supports.filter(s => inZones(s) && m.has(s.tag) && (!state.q || s.tag.includes(state.q)) && (!state.cats.size || state.cats.has(s.cat)));
+  el.innerHTML = "";
+  const mk = (label, n, color, on, onclick, title) => {
+    const b = document.createElement("span");
+    b.className = "chip" + (on ? " on" : "") + (n ? "" : " zero"); b.title = title;
+    b.innerHTML = (color ? `<span class="sw" style="background:${color}"></span>` : "") + `${label} <small>${n}</small>`;
+    b.onclick = onclick; el.append(b);
+  };
+  mk(fmtDay(state.day).slice(0, 5), base.length, "", !state.dst.size, () => { state.dst.clear(); SR.clear?.(); apply(true); },
+     `${base.length} supports had work on ${fmtDay(state.day)} — click: all steps`);
   DSTAGES.forEach(d => {
-    const n = on.filter(s => m.get(s.tag).includes(d.k)).length;
-    const b = document.createElement("div");
-    b.className = "kpi" + (state.dst.has(d.k) ? " on" : state.dst.size ? " off" : "");
-    b.style.setProperty("--kc", d.color);
-    b.title = `${d.label} on ${fmtDay(state.day)}: ${n} — click: show only this step · Ctrl + click: several steps`;
-    b.innerHTML = `<span class="dot" style="background:${d.color}"></span><b>${n}</b><span class="lab">${d.label}</span>`;
-    b.onclick = e => {
+    const n = base.filter(s => m.get(s.tag).includes(d.k)).length;
+    if (!n && !state.dst.has(d.k)) return;   // chỉ hiện bước có việc trong ngày
+    mk(d.label, n, d.color, state.dst.has(d.k), e => {
       const s = state.dst, k = d.k;
       if (e.ctrlKey || e.metaKey) s.has(k) ? s.delete(k) : s.add(k);
       else if (s.size === 1 && s.has(k)) s.clear();
       else { s.clear(); s.add(k); }
       SR.clear?.(); apply(true);
-    };
-    el.append(b);
+    }, `${d.label} on ${fmtDay(state.day)}: ${n} — click: only this step · Ctrl + click: several steps`);
   });
   renderCal();
 }
@@ -1499,7 +1515,7 @@ function renderList() {
     const li = document.createElement("li"); if (selected === s) li.className = "sel";
     const dv = state.view === "date";
     const st = dv ? dayStages(s).map(k => DST[k].label).join(", ") : statusEn(pms.get(s.tag)?.status) || "—";
-    li.innerHTML = `<span class="dot" style="background:${dv ? DST[dayStage(s)]?.color || "#999" : CAT[s.cat].color}"></span><span>${s.tag}</span><span class="st">${st}</span>`;
+    li.innerHTML = `<span class="dot" style="background:${CAT[s.cat].color}"></span><span>${s.tag}</span><span class="st">${st}</span>`;
     li.onclick = () => select(s, true);
     ul.append(li);
   });
@@ -1609,8 +1625,7 @@ function showSupports() {
       const catOut = !keep && !supVisible(x) && supVisible(x, true) && state.selOthers !== "hide";
       x.mesh.visible = (supVisible(x) || keep || catOut) && !hideOther && onLine(x) && (state.supMode !== "hide" || keep);
       // cây đang chọn / nhóm chọn / kết quả Search: xanh chọn; Status: các cây khác đủ màu trạng thái; Faded: các cây khác mờ
-      const dv = state.view === "date";   // xem Date: tô theo bước làm trong ngày, cây không làm gì ngày đó mờ xám
-      x.mesh.material = keep ? selMat : state.supMode === "fade" ? supFadeMat : catOut ? (dv ? dayOtherMat : catFadeMats[x.cat]) : dv ? (dayMats[dayStage(x)] || catMats[x.cat]) : catMats[x.cat];
+      x.mesh.material = keep ? selMat : state.supMode === "fade" ? supFadeMat : catOut ? catFadeMats[x.cat] : catMats[x.cat];
     }
     x.mesh.renderOrder = x.mesh.material.transparent ? 2 : 0;
   });
@@ -1800,7 +1815,8 @@ function clipTarget() {
   if (multiSel.size > 1) return { objs: [...multiSel].map(s => s.mesh), label: `${multiSel.size} selected` };
   if (selected) return { objs: [selected.mesh], label: selected.tag };
   const pv = state.view === "pip";
-  const supF = state.cats.size || state.zones.size || state.q || state.foundSup;
+  const dv = state.view === "date";   // ngày chọn trên lịch cũng là 1 bộ lọc
+  const supF = dv || state.cats.size || state.zones.size || state.q || state.foundSup;
   const pipF = state.pipSys.size || state.pq || state.foundPip;
   const srch = srchOn();
   const sups = supports.filter(s => s.mesh.visible && (pv || srch ? state.foundSup?.has(s) : supF && supVisible(s)));
@@ -1808,6 +1824,7 @@ function clipTarget() {
   if (!sups.length && !pips.length) return null;
   const what = [];
   if (state.foundSup || state.foundPip) what.push("Search");
+  if (dv) what.push(fmtDay(state.day) + (state.dst.size ? " " + [...state.dst].map(k => DST[k].label).join(", ") : ""));
   if (state.cats.size && !pv) what.push([...state.cats].map(k => CAT[k].label).join(", "));
   if (state.zones.size && !pv) what.push([...state.zones].join(", "));
   if (state.pipSys.size && pv) what.push([...state.pipSys].join(", "));
@@ -1847,7 +1864,7 @@ function applyClip(refit) {
 function toggleClip() {
   if (clip.objs) { clip.objs = null; applyClip(); return; }
   const t = clipTarget();
-  if (!t) { flashHint("Select a support / line, or filter a group (status, area, piping system, Search) first, then press Section box (B)."); return; }
+  if (!t) { flashHint(state.view === "date" ? "No supports match this day and filter — pick another day or clear the filter." : "Select a support / line, or filter a group (status, area, piping system, Search, calendar day) first, then press Section box (B)."); return; }
   Object.assign(clip, t, { adj: [0, 0, 0, 0, 0, 0], margin: 0 }); setClipMode(null); applyClip(true);   // mỗi lần bật hộp: lề 0, chưa hiện mũi tên
 }
 function flashHint(msg) {
@@ -2234,9 +2251,69 @@ addEventListener("wheel", () => { controls.enableZoom = false; }, { capture: tru
 {
   const sec = document.getElementById("supListSec");
   sec.classList.toggle("min", localStorage.getItem("kmdd_flist") === "0");
-  document.getElementById("flHead").onclick = () => {
+  // nắm tiêu đề kéo đi chỗ khác; chỉ bấm (không kéo) thì thu gọn / mở
+  const LS_POS = "kmdd_flist_pos", view = document.getElementById("view"), head = document.getElementById("flHead");
+  const clampPos = () => {
+    const vw = view.clientWidth, vh = view.clientHeight;
+    const x = Math.max(0, Math.min(sec.offsetLeft, vw - Math.min(sec.offsetWidth, vw) )), y = Math.max(0, Math.min(sec.offsetTop, vh - 36));
+    sec.style.left = x + "px"; sec.style.top = y + "px";
+  };
+  const save = () => localStorage.setItem(LS_POS, JSON.stringify({ x: sec.offsetLeft, y: sec.offsetTop,
+    w: parseFloat(sec.style.width) || 0, h: sec.classList.contains("min") ? 0 : parseFloat(sec.style.height) || 0 }));
+  let saveT = 0; const saveLater = () => { clearTimeout(saveT); saveT = setTimeout(save, 400); };
+  function restorePos() {
+    sec.style.left = sec.style.top = sec.style.width = sec.style.height = "";
+    try {
+      const p = JSON.parse(localStorage.getItem(LS_POS) || "null");
+      if (p) { sec.style.left = p.x + "px"; sec.style.top = p.y + "px"; if (p.w) sec.style.width = p.w + "px"; if (p.h) sec.style.height = p.h + "px"; requestAnimationFrame(clampPos); }
+    } catch {}
+  }
+  let drag = null;
+  // gắn list vào khung trái hoặc để nổi trên 3D (người dùng chọn, nhớ trong trình duyệt)
+  const aside = document.querySelector("aside"), dockBtn = document.getElementById("flDock");
+  const ICON_DOCK = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11" /><path d="M11.5 8H8.5m0 0 1.5-1.5M8.5 8l1.5 1.5" stroke-linecap="round"/></svg>`;
+  const ICON_FLOAT = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect x="7" y="5" width="5.5" height="5" rx="1" fill="currentColor" fill-opacity=".25"/></svg>`;
+  function setDock(on) {
+    sec.classList.toggle("docked", on); sec.classList.toggle("floatList", !on);
+    localStorage.setItem("kmdd_flist_dock", on ? "1" : "0");
+    if (on) { sec.style.left = sec.style.top = sec.style.width = sec.style.height = ""; document.getElementById("supGroup").after(sec); }
+    else { document.getElementById("sideDrag").after(sec); restorePos(); }
+    dockBtn.innerHTML = on ? ICON_FLOAT : ICON_DOCK;
+    dockBtn.title = on ? "Float the list over the 3D view" : "Dock the list into the left panel (or drag the list onto the left panel)";
+    head.title = on ? "Click: show / hide" : "Drag to move (drop on the left panel to dock) · click: show / hide · double-click: reset position and size · drag the bottom-right corner to resize";
+  }
+  dockBtn.addEventListener("pointerdown", e => e.stopPropagation());
+  dockBtn.onclick = e => { e.stopPropagation(); setDock(!sec.classList.contains("docked")); };
+  const overAside = e => { const r = aside.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+  head.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || sec.classList.contains("docked")) return;   // đang gắn ở khung trái: không kéo
+    e.preventDefault();   // không quét chọn / kéo chữ khi nắm tiêu đề
+    drag = { x: e.clientX, y: e.clientY, l: sec.offsetLeft, t: sec.offsetTop, moved: false };
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true; sec.classList.add("dragging");
+    sec.style.left = (drag.l + dx) + "px"; sec.style.top = (drag.t + dy) + "px"; clampPos();
+    drag.dock = overAside(e); aside.classList.toggle("drop-target", drag.dock);   // kéo vào khung trái: báo sẽ gắn vào đó
+  });
+  const end = () => { if (!drag) return; const moved = drag.moved, dock = drag.dock; drag = null; sec.classList.remove("dragging"); aside.classList.remove("drop-target");
+    if (moved) { head.dataset.dragged = "1"; setTimeout(() => delete head.dataset.dragged, 0);
+      if (dock) { setDock(true); return; }
+      save(); } };
+  head.addEventListener("pointerup", end); head.addEventListener("pointercancel", end);
+  head.onclick = () => {
+    if (head.dataset.dragged) return;   // vừa kéo xong: không tính là bấm thu gọn
     sec.classList.toggle("min"); localStorage.setItem("kmdd_flist", sec.classList.contains("min") ? "0" : "1");
   };
+  // đổi cỡ bằng góc dưới phải: nhớ cỡ mới
+  new ResizeObserver(() => { if (sec.classList.contains("floatList") && !sec.classList.contains("min") && (sec.style.width || sec.style.height)) saveLater(); }).observe(sec);
+  addEventListener("resize", () => { if (sec.classList.contains("floatList")) clampPos(); });
+  setDock(localStorage.getItem("kmdd_flist_dock") === "1");
+  // bấm đúp tiêu đề: về chỗ và cỡ mặc định
+  head.ondblclick = () => { if (sec.classList.contains("docked")) return; sec.style.left = sec.style.top = sec.style.width = sec.style.height = ""; localStorage.removeItem(LS_POS); };
 }
 // lịch tab Date: đổi tháng, nhảy ngày làm việc trước / sau, về ngày gần nhất
 {
@@ -2244,6 +2321,7 @@ addEventListener("wheel", () => { controls.enableZoom = false; }, { capture: tru
   const shiftM = n => { const [y, m] = state.calM.split("-").map(Number); const d = new Date(y, m - 1 + n, 1);
     state.calM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderCal(); };
   // bấm tiêu đề Date để ẩn / hiện lịch (nhớ trong trình duyệt; mặc định mở)
+  $("calExit").onclick = e => { e.stopPropagation(); exitCal(); };
   $("calHide").onclick = () => { state.calClosed = state.view === "date"; setView(state.calClosed ? "sup" : "date"); };
   $("calPrev").onclick = () => shiftM(-1);
   $("calNext").onclick = () => shiftM(1);
