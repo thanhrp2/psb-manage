@@ -121,6 +121,32 @@
   .bgrow { display: flex; align-items: center; gap: 10px; }
   .bgrow { flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
   .gtitle.sub::before { background: #4f86c6; }
+  /* khung trái gọn: tiêu đề + nút chế độ cùng 1 dòng, nút / chip nhỏ hơn */
+  .ghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .ghead > .fadeRow { flex-basis: 100%; margin: 0; }
+  .bgrow.ghead { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; margin-top: 0; padding-top: 8px; }
+  aside .group:not(#dateGroup):not(#srchGroup) { padding: 8px 10px 10px; gap: 8px; }
+  aside .chips { gap: 4px; }
+  @media (min-width: 761px) {   /* máy tính: nút / chip nhỏ; điện thoại giữ cỡ to cho dễ chạm */
+    aside .seg:not(.view):not(.plat) button { padding: 3px 9px; font-size: 12px; }
+    aside .chip { padding: 2px 8px; font-size: 12px; }
+  }
+  .zrow { display: flex; align-items: flex-start; gap: 8px; }
+  .zrow .zl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-top: 4px; flex: none; }
+  .zrow .chips { flex: 1; }
+  .selOpt { margin: 0; }
+  /* danh sách support: bảng nổi ở mép trái khung 3D, thu gọn được */
+  .floatList { position: absolute; left: 12px; top: 12px; width: 250px; max-height: calc(100% - 90px); display: flex; flex-direction: column;
+               background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.08); z-index: 4; overflow: hidden; }
+  .fl-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 13px; user-select: none; }
+  .fl-head #listInfo { margin: 0 0 0 auto; font-size: 11px; }
+  .fl-head .chev { color: var(--muted); font-size: 11px; transition: transform .15s; }
+  .floatList.min .fl-head .chev { transform: rotate(-90deg); }
+  #flBody { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; min-height: 0; flex: 1; }
+  .floatList.min #flBody { display: none; }
+  #flBody #q { padding: 5px 8px; font-size: 12px; }
+  #flBody #list { max-height: none; flex: 1; min-height: 0; font-size: 12.5px; }
+  #flBody #list li { padding: 4px 8px; }
   #supBgRow .gtitle.sub::before { background: var(--c-none); }
   .kpi.static { cursor: default; }
   .chip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
@@ -296,6 +322,21 @@
   .srch-tbl td .dot { width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
   .srch-tbl td.nf { color: #c0392b; font-style: italic; }
   #tip { position: absolute; pointer-events: none; background: rgba(29,35,48,.9); color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 12px; display: none; }
+  /* lịch tab Date */
+  #dateGroup .gtitle::before { background: #00A6B4; }
+  #calBody { display: flex; flex-direction: column; gap: 8px; }
+  #calBody[hidden] { display: none; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .cw { font-size: 10px; color: var(--muted); text-align: center; font-weight: 600; }
+  .cal .cd { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 36px; border-radius: 6px;
+             font-size: 12px; color: #9aa1ad; background: #f6f7f9; user-select: none; line-height: 1.1; }
+  .cal .cd.has { color: var(--text); font-weight: 600; cursor: pointer; background: rgba(0,166,180,var(--a)); }
+  .cal .cd.has:hover { outline: 1.5px solid #00A6B4; }
+  .cal .cd small { font-size: 9.5px; font-weight: 700; color: #0b5d66; }
+  .cal .cd.today { box-shadow: inset 0 0 0 1.5px #f2a900; }
+  .cal .cd.sel { background: var(--text); color: #fff; }
+  .cal .cd.sel small { color: #9be7ee; }
   /* nút mở bảng lọc + thanh đóng: chỉ dùng trên mobile */
   #sideToggle, .sheetBar { display: none; }
 
@@ -321,6 +362,7 @@
     .kpi .lab { font-size: 9.5px; }
     /* mobile: bỏ danh sách support cho gọn (chọn support bằng cách chạm trên 3D hoặc dùng Search) */
     #supListSec { display: none; }
+    aside section.pms, #dateGroup { display: none !important; }   /* mobile gọn: không hiện khối PMS và lịch */
     /* bảng lọc: ngăn kéo trượt từ dưới lên */
     aside { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 78dvh; padding: 0 12px 16px;
             border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25);
@@ -351,8 +393,8 @@
     /* Search luôn mở (không thu gọn như trên máy tính) */
     #srchBody[hidden] { display: block !important; }
     #srchBody { display: block; }
-    .srch-toggle { cursor: default; }
-    .srch-toggle .chev { display: none; }
+    #srchHide { cursor: default; }
+    #srchHide .chev { display: none; }
     #srchBody > * + * { margin-top: 8px; }
     #prog { right: 8px; bottom: 10px; width: auto; max-width: calc(100% - 140px); }
     #prog:not(.min) { left: 8px; max-width: none; bottom: 58px; z-index: 6; }
@@ -396,9 +438,16 @@
       </div>
       <div class="src" id="pmsHint"></div>
     </section>
+    <div class="group compact" id="dateGroup" hidden>
+      <div class="gtitle srch-toggle" id="calHide" title="Open: show the work done on one day (from the PMS dates) · Close: back to normal status view">Calendar <span class="g-note">work done per day</span><span class="chev">▸</span></div>
+      <div id="calBody" hidden>
+      <div class="cal-head"><button class="mini" id="calPrev" title="Previous month">◀</button><b id="calTitle"></b><button class="mini" id="calNext" title="Next month">▶</button></div>
+      <div class="cal" id="cal"></div>
+      </div>
+    </div>
     <div class="group compact" id="srchGroup">
-      <div class="gtitle srch-toggle" id="srchHide" title="Expand / collapse Search">Search <span class="g-note">tag / line</span><span class="chev">▸</span></div>
-      <div id="srchBody" hidden>
+      <div class="gtitle srch-toggle open" id="srchHide" title="Expand / collapse Search">Search <span class="g-note">tag / line</span><span class="chev">▸</span></div>
+      <div id="srchBody">
         <div class="srch-head"><span>Tag / line list (one per line)</span><button class="mini" id="srchClear">✎ Clear</button></div>
         <textarea id="srchBox" rows="4" spellcheck="false" placeholder="PS-DDCD-1001&#10;SP-DDWSP-2004&#10;50-DH-51003&#10;(Ctrl+Enter = Search)"></textarea>
         <div class="srch-btns">
@@ -413,14 +462,15 @@
       </div>
     </div>
     <div class="group compact">
-      <div class="gtitle">Structure</div>
+      <div class="ghead"><div class="gtitle">Structure</div>
       <div class="seg" id="strMode">
         <button data-m="fade">Faded</button><button data-m="show" class="on">Solid</button><button data-m="hide">Hidden</button>
-      </div>      <div class="chips" id="strZones"></div>
-      <div class="bgrow" id="pipBgRow" hidden><div class="gtitle sub">Piping</div>
+      </div></div>
+      <div class="chips" id="strZones"></div>
+      <div class="bgrow ghead" id="pipBgRow" hidden><div class="gtitle sub">Piping</div>
         <div class="seg" id="pipBg"><button data-m="fade" title="Piping faded as background">Faded</button><button data-m="status" title="Piping solid, coloured by system (CC, DH, PM…)">Status</button><button data-m="hide" class="on">Hidden</button></div>
       </div>
-      <div class="bgrow" id="supBgRow" hidden><div class="gtitle sub">Supports</div>
+      <div class="bgrow ghead" id="supBgRow" hidden><div class="gtitle sub">Supports</div>
         <div class="seg" id="supBg"><button data-m="fade">Faded</button><button data-m="status" class="on">Status</button><button data-m="hide">Hidden</button></div>
       </div>
     </div>
@@ -433,24 +483,22 @@
       <ul class="list" id="plist"></ul>
     </div>
     <div class="group" id="supGroup">
-      <div class="gtitle">Support</div>
-      <div class="seg" id="supMode" title="Pipe support display"><button data-m="fade" title="Supports faded, to see structure / piping behind">Faded</button><button data-m="status" class="on" title="Coloured by PMS progress">Status</button><button data-m="hide" title="Hide all supports (the selected support and Search results stay visible)">Hidden</button></div>
+      <div class="ghead"><div class="gtitle">Support</div>
+      <div class="seg" id="supMode" title="Pipe support display"><button data-m="fade" title="Supports faded, to see structure / piping behind">Faded</button><button data-m="status" class="on" title="Coloured by PMS progress">Status</button><button data-m="hide" title="Hide all supports (the selected support and Search results stay visible)">Hidden</button></div></div>
       <label class="selOpt" title="On: selecting a support, or filtering a status box (Fit-up, Painted…), hides all other supports · Off: when selecting, other supports keep their status colours; when filtering, other supports stay visible but faded">
-        <input type="checkbox" id="selHide"><span class="tgl"></span>Hide other supports on select / filter</label>
-      <section>
-        <h2>Area (PMS deck)</h2>
-        <div class="chips" id="zones"></div>
-      </section>
-      <section id="supListSec">
-        <h2>List</h2>
-        <input type="search" id="q" placeholder="Search support tag">
-        <div id="listInfo"></div>
-        <ul id="list"></ul>
-      </section>
+        <input type="checkbox" id="selHide"><span class="tgl"></span>Hide others on select / filter</label>
+      <div class="zrow"><span class="zl" title="Area (PMS deck)">Area</span><div class="chips" id="zones"></div></div>
     </div>
   </aside>
   <main id="view">
     <div id="sideDrag" title="Drag to resize the left panel (double-click: reset)"></div>
+    <section id="supListSec" class="floatList">
+      <div class="fl-head" id="flHead" title="Show / hide the support list"><b>Supports</b><span id="listInfo"></span><span class="chev">▾</span></div>
+      <div id="flBody">
+        <input type="search" id="q" placeholder="Search support tag">
+        <ul id="list"></ul>
+      </div>
+    </section>
     <button id="sideToggle" title="Filters, search, PMS upload"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 4h12M4 8h8M6 12h4"/></svg>Filters</button>
     <div id="loading">Loading 3D model…</div>
     <div id="info"><div class="idrag" id="infoDrag" title="Drag to move the panel (double-click: reset position)"><i></i></div><span class="close" id="infoClose">✕</span><h3 id="infoTitle"></h3><table id="infoTable"></table><div class="sups" id="infoSups" hidden></div><div class="ihint" id="infoHint">Other supports are hidden — press Esc, click ✕ or empty space to show all.</div></div>
@@ -698,7 +746,7 @@ async function readPmsFile(file) {
   throw new Error("No SupportTag column found in the file.");
 }
 function usePms(rows, source, save) {
-  pms = toMap(rows); pmsSource = source;
+  pms = toMap(rows); pmsSource = source; buildDayIndex();
   if (save) { try { localStorage.setItem(LS_PMS, JSON.stringify({ rows, source, ver: PMS_VER, at: Date.now() })); } catch {} }
   supports.forEach(s => { s.cat = catOf(s.tag); s.zone = areaOf(s.tag); if (selected !== s) s.mesh.material = catMats[s.cat]; });
   if (selected) select(selected);
@@ -832,6 +880,55 @@ const supSolidMat = new THREE.MeshPhongMaterial({ color: 0x8a93a3, flatShading: 
 const supFadeMat =new THREE.MeshPhongMaterial({ color: 0x8a93a3, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.25, depthWrite: false });
 // support ngoài nhóm đang lọc (công tắc Hide tắt): giữ màu trạng thái nhưng trong mờ
 const catFadeMats = Object.fromEntries(CATS.map(c => [c.key, new THREE.MeshPhongMaterial({ color: c.color, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.15, depthWrite: false })]));
+// ---------- xem Date: việc làm trong ngày, lấy từ các cột ngày của PMS ----------
+// mỗi bước 1 màu (giống màu trạng thái; riêng "Cutting" dùng xanh ngọc cho khỏi lẫn với kết cấu xám)
+const DSTAGES = [
+  { k: "cut",     f: "cut",     label: "Cutting",          color: "#00A6B4" },
+  { k: "fit",     f: "fit",     label: "Fit-up",           color: CAT.fit.color },
+  { k: "weld",    f: "weld",    label: "Welding",          color: CAT.weld.color },
+  { k: "paint",   f: "paint",   label: "Sent to painting", color: CAT.sent.color },
+  { k: "painted", f: "painted", label: "Painted",          color: CAT.rel.color },
+  { k: "sfit",    f: "sfit",    label: "Site fit-up",      color: CAT.sfit.color },
+  { k: "sweld",   f: "sweld",   label: "Site welding",     color: CAT.sweld.color },
+];
+const DST = Object.fromEntries(DSTAGES.map(d => [d.k, d]));
+const dayMats = Object.fromEntries(DSTAGES.map(d => [d.k, new THREE.MeshPhongMaterial({ color: d.color, flatShading: true, side: THREE.DoubleSide })]));
+const dayOtherMat = new THREE.MeshPhongMaterial({ color: 0x8a93a3, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.12, depthWrite: false });
+// "dd/mm/yyyy" (hoặc yyyy-mm-dd) -> "yyyy-mm-dd"
+function dayKey(v) {
+  const s = String(v || "").trim(); let m;
+  if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/))) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  return "";
+}
+const fmtDay = k => k ? `${k.slice(8, 10)}/${k.slice(5, 7)}/${k.slice(0, 4)}` : "";
+let dayIdx = new Map();   // "yyyy-mm-dd" -> Map(tag -> [bước làm trong ngày đó])
+function buildDayIndex() {
+  dayIdx = new Map();
+  const tags = new Set(supports.map(s => s.tag));
+  pms.forEach((r, tag) => {
+    if (!tags.has(tag)) return;
+    DSTAGES.forEach(d => {
+      const k = dayKey(r[d.f]); if (!k) return;
+      if (!dayIdx.has(k)) dayIdx.set(k, new Map());
+      const m = dayIdx.get(k); (m.get(tag) || m.set(tag, []).get(tag)).push(d.k);
+    });
+  });
+  // chưa chọn ngày (hoặc ngày cũ không còn việc): chọn ngày gần nhất có việc, không quá hôm nay
+  if (state.dayAuto !== false || !state.day || !dayIdx.has(state.day)) {   // người dùng chưa tự chọn ngày: luôn lấy ngày mới nhất của PMS vừa nạp
+    const today = dayKey(fmtDate(new Date())), days = [...dayIdx.keys()].sort();
+    state.day = days.filter(k => k <= today).pop() || days.pop() || today;
+    if (state.view === "date") state.calM = state.day.slice(0, 7);
+  }
+}
+// bước cao nhất support làm trong ngày đang chọn (theo lọc ô bước nếu có); "" = không làm gì ngày đó
+function dayStage(s) {
+  const st = dayIdx.get(state.day)?.get(s.tag);
+  if (!st) return "";
+  const ok = state.dst.size ? st.filter(k => state.dst.has(k)) : st;
+  return ok.length ? ok.reduce((a, k) => DSTAGES.findIndex(d => d.k === k) > DSTAGES.findIndex(d => d.k === a) ? k : a) : "";
+}
+const dayStages = s => dayIdx.get(state.day)?.get(s.tag) || [];
 // màu riêng từng hệ piping (CO, DH, PG…) khi xem Piping
 const sysColor = {}, sysMats = {};
 function setupSysColors() {
@@ -858,6 +955,7 @@ const state = {
   pipSys: new Set(), pq: "",                            // piping
   foundSup: null, foundPip: null,                       // kết quả ô Search nhiều tag (null = không lọc)
   zones: new Set(), zones3d: new Set(), types: new Set(), // support: khu vực PMS / khu vực 3D / loại PS-SP
+  day: null, dst: new Set(), calM: null,                // xem Date: ngày đang chọn (yyyy-mm-dd), lọc bước làm trong ngày, tháng đang xem trên lịch
   cats: new Set(), onlyList: false, q: "",           // cats rỗng = hiện tất cả trạng thái
 };
 // line "50-CO-64002-11490X" -> size 50, hệ CO, số 64002, spec 11490X
@@ -952,7 +1050,7 @@ modelB64().then(b64ToBuf).then(buf => new GLTFLoader().parse(buf, "", gltf => {
   setupSysColors();
   // chế độ xem nhớ lại lần trước (?v=pip / ?v=sup cũng được); giàn chưa có piping thì chỉ có Support
   const qv = new URLSearchParams(location.search).get("v");
-  state.view = pipes.length && (qv || localStorage.getItem("kmdd_view")) === "pip" ? "pip" : "sup";
+  { const v0 = qv || localStorage.getItem("kmdd_view"); state.view = pipes.length && v0 === "pip" ? "pip" : mobileUI() ? "sup" : "date"; }   // mặc định mở lịch (mobile: không có lịch)
   buildUI(); setView(state.view, true); fit();
   if (!GRIDS[PLAT]) gridOn = false;
   document.getElementById("gridBtn").classList.toggle("on", gridOn);
@@ -1037,23 +1135,31 @@ function buildZones() {
   const cp = {}; pipes.forEach(p => cp[p.sys] = (cp[p.sys] || 0) + 1);
   chipGroup("pipSys", state.pipSys, cp, "lines", true, s => sysColor[s] || "#4f86c6");
 }
+const mobileUI = () => matchMedia("(max-width: 760px)").matches;
 // đổi chế độ xem Support / Piping: đổi khung bên trái, thanh trên cùng và cách tô màu 3D
 function setView(v, first) {
-  state.view = v = pipes.length ? v : "sup";
+  state.view = v = v === "pip" && !pipes.length ? "sup" : v;
   if (!first) localStorage.setItem("kmdd_view", v);
-  const pv = v === "pip";
-  document.getElementById("viewSeg").hidden = !pipes.length;
-  document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  const pv = v === "pip", dv = v === "date";
+  document.getElementById("viewSeg").hidden = false;
+  document.querySelector('#viewSeg button[data-v="pip"]').hidden = !pipes.length;
+  // lịch nằm trong chế độ Support: mở lịch = lọc theo ngày ("date"), thu lại = xem trạng thái bình thường
+  document.getElementById("dateGroup").hidden = pv;
+  document.getElementById("calBody").hidden = !dv;
+  document.getElementById("calHide").classList.toggle("open", dv);
+  if (dv) state.calM = state.day?.slice(0, 7) || null;
+  document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === (dv ? "sup" : v)));
   document.getElementById("supGroup").hidden = pv;
+  document.getElementById("supListSec").hidden = pv;   // danh sách support: bảng nổi bên trái khung 3D
   document.getElementById("pipGroup").hidden = !pv;
   document.getElementById("pipBgRow").hidden = pv || !pipes.length;
   document.getElementById("supBgRow").hidden = !pv;
-  document.getElementById("prog").hidden = pv;
+  document.getElementById("prog").hidden = pv || dv;
   if (!first) select(null);
   apply(!first);
 }
 function buildUI() {
-  buildZones();  document.querySelectorAll("#strMode button").forEach(b => b.onclick = () => {
+  buildDayIndex(); buildZones();  document.querySelectorAll("#strMode button").forEach(b => b.onclick = () => {
     state.strMode = b.dataset.m;
     document.querySelectorAll("#strMode button").forEach(x => x.classList.toggle("on", x === b));
     apply();
@@ -1097,7 +1203,9 @@ function buildUI() {
     });
   }
   document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => {
-    if (b.dataset.v !== state.view) setView(b.dataset.v);
+    // quay lại Support: lịch mở lại như mặc định, trừ khi người dùng đã tự thu gọn lịch
+    const v = b.dataset.v === "sup" && !state.calClosed && !mobileUI() ? "date" : b.dataset.v;
+    if (v !== state.view && !(v === "sup" && state.view === "date")) setView(v);
   });
   document.getElementById("q").oninput = e => { state.q = e.target.value.trim().toUpperCase(); apply(); };
   document.getElementById("pq").oninput = e => { state.pq = e.target.value.trim().toUpperCase(); apply(); };
@@ -1105,7 +1213,7 @@ function buildUI() {
   document.getElementById("reset").onclick = () => {
     state.zones.clear(); state.zones3d.clear(); state.strZones.clear(); state.types.clear();
     state.pipSys.clear(); state.pq = "";
-    state.cats.clear(); state.q = ""; state.onlyList = false;
+    state.cats.clear(); state.dst.clear(); state.q = ""; state.onlyList = false;
     document.getElementById("q").value = ""; document.getElementById("pq").value = ""; buildZones();
     select(null); apply(true);
   };
@@ -1179,6 +1287,10 @@ const srchOn = () => !!(state.foundSup || state.foundPip);
 const srchDim = x => srchOn() && !(state.foundSup?.has(x) || state.foundPip?.has(x));
 function supVisible(s, ignoreCats) {
   if (!inZones(s)) return false;
+  if (state.view === "date") {   // xem Date: chỉ cây có việc trong ngày đang chọn (ô trạng thái thường không áp dụng)
+    if (state.q && !s.tag.includes(state.q)) return false;
+    return !!ignoreCats || !!dayStage(s);
+  }
   if (!ignoreCats && state.cats.size && !state.cats.has(s.cat)) return false;
   if (state.onlyList && s.cat === "none") return false;
   if (state.q && !s.tag.includes(state.q)) return false;
@@ -1189,15 +1301,18 @@ function supVisible(s, ignoreCats) {
 function updateZoneCounts() {
   const n = {};
   supports.forEach(s => {
-    if (state.onlyList && s.cat === "none") return;
-    if (state.cats.size && !state.cats.has(s.cat)) return;
+    if (state.view === "date") { if (!dayStage(s)) return; }
+    else {
+      if (state.onlyList && s.cat === "none") return;
+      if (state.cats.size && !state.cats.has(s.cat)) return;
+    }
     n[s.zone] = (n[s.zone] || 0) + 1;
   });
   document.querySelectorAll("#zones .chip").forEach(c => {
     const z = c.dataset.z, k = n[z] || 0, sm = c.querySelector("small");
     if (sm) sm.textContent = k;
     c.classList.toggle("zero", k === 0 && !c.classList.contains("on"));
-    c.title = `${z}: ${k} supports${state.cats.size ? " (status filter)" : ""} — Ctrl + click to select several`;
+    c.title = `${z}: ${k} supports${state.view === "date" ? " on " + fmtDay(state.day) : state.cats.size ? " (status filter)" : ""} — Ctrl + click to select several`;
   });
 }
 function apply(refit) {
@@ -1266,6 +1381,7 @@ function renderKpis() {
       (selPipe ? box("Selected", selPipe.line) : "");
     return;
   }
+  if (state.view === "date") { renderDayKpis(el); return; }
   const base = supports.filter(s => inZones(s) && (!state.onlyList || s.cat !== "none"));
   // ô "No PMS data" đứng đầu, trước "Not fabricated"
   [...CATS.filter(c => c.key === "none"), ...CATS.filter(c => c.key !== "none")].forEach(c => {
@@ -1293,6 +1409,58 @@ function renderKpis() {
   });
 }
 
+// thanh trên khi xem Date: tổng số cây có việc trong ngày + số cây theo từng bước; bấm ô bước để lọc
+function renderDayKpis(el) {
+  const base = supports.filter(s => inZones(s) && (!state.q || s.tag.includes(state.q)));
+  const m = dayIdx.get(state.day) || new Map();
+  const on = base.filter(s => m.has(s.tag));
+  const tot = document.createElement("div");
+  tot.className = "kpi" + (state.dst.size ? " off" : " on");
+  tot.style.setProperty("--kc", "#1d2330");
+  tot.title = `${on.length} supports had work on ${fmtDay(state.day)} — click: show all steps`;
+  tot.innerHTML = `<span class="dot" style="background:#1d2330"></span><b>${on.length}</b><span class="lab">${fmtDay(state.day)}</span>`;
+  tot.onclick = () => { state.dst.clear(); SR.clear?.(); apply(true); };
+  el.append(tot);
+  DSTAGES.forEach(d => {
+    const n = on.filter(s => m.get(s.tag).includes(d.k)).length;
+    const b = document.createElement("div");
+    b.className = "kpi" + (state.dst.has(d.k) ? " on" : state.dst.size ? " off" : "");
+    b.style.setProperty("--kc", d.color);
+    b.title = `${d.label} on ${fmtDay(state.day)}: ${n} — click: show only this step · Ctrl + click: several steps`;
+    b.innerHTML = `<span class="dot" style="background:${d.color}"></span><b>${n}</b><span class="lab">${d.label}</span>`;
+    b.onclick = e => {
+      const s = state.dst, k = d.k;
+      if (e.ctrlKey || e.metaKey) s.has(k) ? s.delete(k) : s.add(k);
+      else if (s.size === 1 && s.has(k)) s.clear();
+      else { s.clear(); s.add(k); }
+      SR.clear?.(); apply(true);
+    };
+    el.append(b);
+  });
+  renderCal();
+}
+// lịch tháng: mỗi ngày ghi số support có việc; bấm 1 ngày để xem
+function renderCal() {
+  const el = document.getElementById("cal"); if (!el || document.getElementById("dateGroup").hidden) return;
+  const base = new Set(supports.filter(inZones).map(s => s.tag));
+  const cnt = k => { const m = dayIdx.get(k); if (!m) return 0; let n = 0; m.forEach((_, t) => { if (base.has(t)) n++; }); return n; };
+  if (!state.calM) state.calM = state.day.slice(0, 7);
+  const [y, mo] = state.calM.split("-").map(Number);
+  const first = new Date(y, mo - 1, 1), nDays = new Date(y, mo, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const today = dayKey(fmtDate(new Date()));
+  const counts = []; for (let d = 1; d <= nDays; d++) counts.push(cnt(`${state.calM}-${String(d).padStart(2, "0")}`));
+  const max = Math.max(1, ...counts);
+  document.getElementById("calTitle").textContent = first.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  let h = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(w => `<span class="cw">${w}</span>`).join("") + "<span></span>".repeat(lead);
+  counts.forEach((n, i) => {
+    const k = `${state.calM}-${String(i + 1).padStart(2, "0")}`;
+    const cls = ["cd", n ? "has" : "", k === state.day ? "sel" : "", k === today ? "today" : ""].filter(Boolean).join(" ");
+    const a = n ? (0.12 + 0.55 * n / max).toFixed(2) : 0;
+    h += `<span class="${cls}" data-k="${k}" style="--a:${a}" title="${fmtDay(k)}: ${n} supports">${i + 1}${n ? `<small>${n}</small>` : ""}</span>`;
+  });
+  el.innerHTML = h;
+  el.querySelectorAll(".cd").forEach(c => c.onclick = () => { state.day = c.dataset.k; state.dayAuto = false; SR.clear?.(); select(null); apply(true); });
+}
 // Tiến độ lũy kế: support đã đạt ÍT NHẤT tới bước đó (theo khu vực đang chọn, mọi support trong model)
 function stageOf(s) {
   const n = parseInt(String(pms.get(s.tag)?.status || ""));
@@ -1326,11 +1494,12 @@ function renderProgress() {
 function renderList() {
   const ul = document.getElementById("list"); ul.innerHTML = "";
   const vis = supports.filter(s => supVisible(s)).sort((a, b) => a.tag.localeCompare(b.tag));
-  document.getElementById("listInfo").textContent = `${vis.length} supports shown`;
+  document.getElementById("listInfo").textContent = `${vis.length} shown`;
   vis.slice(0, 400).forEach(s => {
     const li = document.createElement("li"); if (selected === s) li.className = "sel";
-    const st = statusEn(pms.get(s.tag)?.status) || "—";
-    li.innerHTML = `<span class="dot" style="background:${CAT[s.cat].color}"></span><span>${s.tag}</span><span class="st">${st}</span>`;
+    const dv = state.view === "date";
+    const st = dv ? dayStages(s).map(k => DST[k].label).join(", ") : statusEn(pms.get(s.tag)?.status) || "—";
+    li.innerHTML = `<span class="dot" style="background:${dv ? DST[dayStage(s)]?.color || "#999" : CAT[s.cat].color}"></span><span>${s.tag}</span><span class="st">${st}</span>`;
     li.onclick = () => select(s, true);
     ul.append(li);
   });
@@ -1412,7 +1581,7 @@ const SR = { rows: [], page: 0, per: 12 };
   $("srchPrev").onclick = () => { SR.page--; draw(); };
   $("srchNext").onclick = () => { SR.page++; draw(); };
   box.addEventListener("keydown", e => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); run(); } });
-  // mặc định thu gọn; bấm tiêu đề / mũi tên để mở
+  // mặc định mở; bấm tiêu đề / mũi tên để thu gọn
   $("srchHide").onclick = () => {
     const b = $("srchBody"); b.hidden = !b.hidden;
     $("srchHide").classList.toggle("open", !b.hidden);
@@ -1440,7 +1609,8 @@ function showSupports() {
       const catOut = !keep && !supVisible(x) && supVisible(x, true) && state.selOthers !== "hide";
       x.mesh.visible = (supVisible(x) || keep || catOut) && !hideOther && onLine(x) && (state.supMode !== "hide" || keep);
       // cây đang chọn / nhóm chọn / kết quả Search: xanh chọn; Status: các cây khác đủ màu trạng thái; Faded: các cây khác mờ
-      x.mesh.material = keep ? selMat : state.supMode === "fade" ? supFadeMat : catOut ? catFadeMats[x.cat] : catMats[x.cat];
+      const dv = state.view === "date";   // xem Date: tô theo bước làm trong ngày, cây không làm gì ngày đó mờ xám
+      x.mesh.material = keep ? selMat : state.supMode === "fade" ? supFadeMat : catOut ? (dv ? dayOtherMat : catFadeMats[x.cat]) : dv ? (dayMats[dayStage(x)] || catMats[x.cat]) : catMats[x.cat];
     }
     x.mesh.renderOrder = x.mesh.material.transparent ? 2 : 0;
   });
@@ -1518,6 +1688,14 @@ function pick(e) {
   const objs = [...supports, ...pipes].filter(x => x.mesh.visible).map(x => x.mesh);
   const hit = ray.intersectObjects(objs, false).find(inClip);
   return hit ? (hit.object.userData.sup || hit.object.userData.pip) : null;
+}
+// sàn của khối kết cấu dưới con trỏ (dùng tia của lần pick vừa rồi); "" = không trúng kết cấu
+const strByMesh = new Map();
+function pickDeck() {
+  if (!structures.length) return "";
+  if (strByMesh.size !== structures.length) { strByMesh.clear(); structures.forEach(s => strByMesh.set(s.mesh, s.zone)); }
+  const hit = ray.intersectObjects(structures.filter(s => s.mesh.visible).map(s => s.mesh), false).find(inClip);
+  return hit ? strByMesh.get(hit.object) || "" : "";
 }
 let down = null;
 renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY, e.button]);
@@ -2052,6 +2230,24 @@ controls.enableZoom = false;
 // cảm ứng (điện thoại / máy tính bảng): 2 ngón chụm để zoom bằng OrbitControls; con lăn chuột vẫn dùng zoom riêng bên dưới
 addEventListener("pointerdown", e => { if (e.pointerType === "touch") controls.enableZoom = true; }, true);
 addEventListener("wheel", () => { controls.enableZoom = false; }, { capture: true, passive: true });
+// bảng danh sách support nổi: bấm tiêu đề để thu gọn / mở (nhớ trong trình duyệt)
+{
+  const sec = document.getElementById("supListSec");
+  sec.classList.toggle("min", localStorage.getItem("kmdd_flist") === "0");
+  document.getElementById("flHead").onclick = () => {
+    sec.classList.toggle("min"); localStorage.setItem("kmdd_flist", sec.classList.contains("min") ? "0" : "1");
+  };
+}
+// lịch tab Date: đổi tháng, nhảy ngày làm việc trước / sau, về ngày gần nhất
+{
+  const $ = id => document.getElementById(id);
+  const shiftM = n => { const [y, m] = state.calM.split("-").map(Number); const d = new Date(y, m - 1 + n, 1);
+    state.calM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderCal(); };
+  // bấm tiêu đề Date để ẩn / hiện lịch (nhớ trong trình duyệt; mặc định mở)
+  $("calHide").onclick = () => { state.calClosed = state.view === "date"; setView(state.calClosed ? "sup" : "date"); };
+  $("calPrev").onclick = () => shiftM(-1);
+  $("calNext").onclick = () => shiftM(1);
+}
 // mobile: nút "Filters" mở / đóng ngăn kéo bảng lọc; chọn 1 dòng trong danh sách thì tự đóng để xem 3D
 {
   const app = document.getElementById("app"), isMobile = () => matchMedia("(max-width: 760px)").matches;
@@ -2245,17 +2441,32 @@ addEventListener("keydown", e => {
   else if (/^[1-5]$/.test(k)) setView3d(["iso", "top", "front", "right", "left"][+k - 1]);
 });
 document.querySelectorAll("[data-v3]").forEach(b => b.onclick = () => setView3d(b.dataset.v3));
+// rê chuột: gom lại xử lý tối đa 1 lần mỗi khung hình (dò cả kết cấu nên nặng hơn trước)
+let hoverEv = null;
 renderer.domElement.addEventListener("pointermove", e => {
-  if (e.buttons) { tip.style.display = "none"; return; }
+  if (e.buttons) { hoverEv = null; tip.style.display = "none"; return; }
+  if (!hoverEv) requestAnimationFrame(() => { const ev = hoverEv; hoverEv = null; if (ev) onHover(ev); });
+  hoverEv = e;
+});
+renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; tip.style.display = "none"; });
+function onHover(e) {
   if (meas.on) { tip.style.display = "none"; measHover(e); return; }
   const s = pick(e);
-  if (!s) { tip.style.display = "none"; renderer.domElement.style.cursor = ""; return; }
   const r = view.getBoundingClientRect();
+  if (!s) {
+    // rê lên kết cấu: hiện tên sàn (SCD, CD, WSP, MD…) để biết đang nhìn sàn nào
+    renderer.domElement.style.cursor = "";
+    const z = pickDeck();
+    if (!z) { tip.style.display = "none"; return; }
+    tip.textContent = `Deck: ${z}`;
+    tip.style.left = (e.clientX - r.left + 12) + "px"; tip.style.top = (e.clientY - r.top + 12) + "px";
+    tip.style.display = "block"; return;
+  }
   if (s.line) tip.textContent = `${s.line} · ${s.sys} line`;
   else { const r = pms.get(s.tag); tip.textContent = `${s.tag} · ${(statusEn(r?.status) || CAT[s.cat].label).replace(/^\d+\.\s*/, "")}`; }
   tip.style.left = (e.clientX - r.left + 12) + "px"; tip.style.top = (e.clientY - r.top + 12) + "px";
   tip.style.display = "block"; renderer.domElement.style.cursor = "pointer";
-});
+}
 
 // ---------- ViewCube (như Navisworks): bấm mặt / cạnh / góc để đổi hướng nhìn, la bàn N-E-S-W ----------
 const cubeBox = document.getElementById("viewcube");
