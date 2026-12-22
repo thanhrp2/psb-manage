@@ -6,7 +6,7 @@
 <title>PSB Manage</title>
 <script>
 // tự cập nhật: trình duyệt giữ bản cũ riêng cho từng địa chỉ (?g=KM, ?g=DD) -> mỗi lần mở trang so mã bản với máy chủ, khác thì tải lại bản mới
-(function () { var BUILD = "20261222-130915"; if (location.protocol === "file:") return;
+(function () { var BUILD = "20261222-131838"; if (location.protocol === "file:") return;
   fetch(location.href, { cache: "reload" }).then(function (r) { return r.text(); }).then(function (t) {
     var m = t.match(new RegExp("var BUI" + "LD = \"([^\"]+)\"")); if (!m || m[1] === BUILD) return;
     var k = "kmdd_upd_" + m[1]; if (sessionStorage.getItem(k)) return;   // chỉ tải lại 1 lần cho mỗi bản
@@ -985,7 +985,7 @@ const state = {
   pipSys: new Set(), pq: "",                            // piping
   foundSup: null, foundPip: null,                       // kết quả ô Search nhiều tag (null = không lọc)
   zones: new Set(), zones3d: new Set(), types: new Set(), // support: khu vực PMS / khu vực 3D / loại PS-SP
-  day: null, dst: new Set(), calM: null,                // xem Date: ngày đang chọn (yyyy-mm-dd), lọc bước làm trong ngày, tháng đang xem trên lịch
+  day: null, dst: new Set(), calM: null, calClosed: true,   // calClosed: lịch đóng (mặc định), quay lại Support giữ nguyên lịch đóng / mở                // xem Date: ngày đang chọn (yyyy-mm-dd), lọc bước làm trong ngày, tháng đang xem trên lịch
   cats: new Set(), onlyList: false, q: "",           // cats rỗng = hiện tất cả trạng thái
 };
 // line "50-CO-64002-11490X" -> size 50, hệ CO, số 64002, spec 11490X
@@ -1080,7 +1080,7 @@ modelB64().then(b64ToBuf).then(buf => new GLTFLoader().parse(buf, "", gltf => {
   setupSysColors();
   // chế độ xem nhớ lại lần trước (?v=pip / ?v=sup cũng được); giàn chưa có piping thì chỉ có Support
   const qv = new URLSearchParams(location.search).get("v");
-  { const v0 = qv || localStorage.getItem("kmdd_view"); state.view = pipes.length && v0 === "pip" ? "pip" : mobileUI() ? "sup" : "date"; }   // mặc định mở lịch (mobile: không có lịch)
+  { const v0 = qv || localStorage.getItem("kmdd_view"); state.view = pipes.length && v0 === "pip" ? "pip" : "sup"; }   // mặc định chế độ thường; bấm Calendar mới mở lịch
   buildUI(); setView(state.view, true); fit();
   if (!GRIDS[PLAT]) gridOn = false;
   document.getElementById("gridBtn").classList.toggle("on", gridOn);
